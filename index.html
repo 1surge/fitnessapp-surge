@@ -673,6 +673,43 @@ textarea.topfield{resize:vertical;min-height:96px;line-height:1.45}
 .hold-del span{position:relative;z-index:1}
 .hold-del .hd-fill{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.32);pointer-events:none;transition:height .12s linear}
 .hold-del.holding .hd-fill{height:100%;transition:height .75s linear}
+
+/* questionnaire, schedule editor, level progress */
+body.inq .tabbar{display:none}
+body.inq #dock{display:none!important}
+.qwrap{max-width:560px}
+.qdots{display:flex;gap:6px;margin-bottom:18px}
+.qdots i{width:24px;height:3px;border-radius:2px;background:var(--line2)}
+.qdots i.on{background:var(--signal)}
+.qopts{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.qopt{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:13px 14px;border:1px solid var(--line2);border-radius:var(--rad-md);background:var(--panel);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s}
+.qopt:active{transform:translateY(1px)}
+.qopt[aria-pressed="true"]{border-color:var(--signal);box-shadow:inset 0 0 0 1px var(--signal)}
+.qopt .qn{flex:1;min-width:0}
+.qopt b{display:block;font-size:15.5px;font-weight:800;letter-spacing:-.01em}
+.qopt small{display:block;margin-top:3px;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.qopt .qradio{flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);display:grid;place-items:center}
+.qopt[aria-pressed="true"] .qradio{border-color:var(--signal)}
+.qopt[aria-pressed="true"] .qradio::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--signal)}
+.qnav{display:flex;gap:10px;margin-top:20px}
+.qnav .btn{flex:1;min-height:52px}
+.qnav .btn[disabled]{opacity:.35;cursor:not-allowed}
+.qweek{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.qwd{padding:9px 0 7px;border:1px solid var(--line2);border-radius:var(--rad-md);text-align:center;background:var(--panel)}
+.qwd b{display:block;font-size:12.5px;font-weight:800;letter-spacing:.02em}
+.qwd span{display:block;margin-top:3px;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.qwd[data-on="0"]{opacity:.38}
+.qwd[data-on="1"][data-kind="strength"] b{color:var(--signal)}
+.qwd[data-on="1"][data-kind="recovery"] b{color:var(--muted)}
+.wdrow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
+.wdpick{min-height:56px;padding:8px 0;border:1px solid var(--line2);border-radius:var(--rad-md);background:var(--panel);color:inherit;font:inherit;cursor:pointer;text-align:center}
+.wdpick b{display:block;font-size:14px;font-weight:800}
+.wdpick span{display:block;margin-top:1px;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.wdpick[aria-pressed="true"]{border-color:var(--signal);box-shadow:inset 0 0 0 1px var(--signal)}
+.wdpick[aria-pressed="true"] b{color:var(--signal)}
+.lvlbar{height:6px;border-radius:3px;background:var(--line2);overflow:hidden;margin-top:10px}
+.lvlbar i{display:block;height:100%;border-radius:3px;background:var(--signal)}
+.wtick[data-kind="rest"]{opacity:.4}
 </style>
 </head>
 <body>
@@ -786,7 +823,7 @@ const isBlocked=id=>exNeeds(id).some(t=>S.equipment[t]===false);
 
 /* ---------------- state ---------------- */
 function blank(){
-  return {v:3,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},top:{type:'none',text:'',title:'',date:'',photo:''}};
+  return {v:4,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},plan:null,level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''}};
 }
 let S=null;
 /* storage choice: 'device' or 'folder'. Folder handle lives in memory + IndexedDB. */
@@ -808,9 +845,12 @@ function normalize(o){
   o.levelPresets=o.levelPresets&&typeof o.levelPresets==='object'?o.levelPresets:{};
   o.top=Object.assign(b.top,o.top||{});
   if(o.top.type==='music') o.top.type='none';
+  o.plan=(o.plan&&typeof o.plan==='object')?o.plan:null;
+  o.level=Object.assign({n:1,xp:0,need:3,since:0},o.level||{});
+  o.level.n=clamp(o.level.n|0,1,10); o.level.need=clamp(o.level.need==null?3:+o.level.need,2,6);
   /* old broad Machine toggle carried over: switch the split machine toggles off too */
   if(o.equipment&&o.equipment.machine===false){ MACHINE_KEYS.forEach(k=>{ if(o.equipment[k]===undefined) o.equipment[k]=false; }); }
-  if(!o.v) o.v=3;
+  if(!o.v||o.v<4) o.v=4;
   return o;
 }
 function load(){
@@ -850,32 +890,59 @@ function setTheme(tv){
   if(m) m.content=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||m.content;
 }
 
-/* ---------------- Levels: per-exercise difficulty that is remembered ----------------
-   The app is not a fixed set program. Each exercise keeps its own Stage (1–120).
-   Stage changes the movement, work, rest, and the starting recommendation.
-   Changing the work moves that exercise to Custom; named presets live inside Custom. */
-const LV_MAX=120, LV_DEFAULT=37;
-const LV_BANDS=[
-  {lo:1,hi:20,name:'Floor',note:'everyday movement standard'},
-  {lo:21,hi:40,name:'Base',note:'standard loaded work'},
-  {lo:41,hi:60,name:'Build',note:'more volume'},
-  {lo:61,hi:80,name:'Loaded',note:'heavy work'},
-  {lo:81,hi:100,name:'Heavy',note:'very heavy standard movements'},
-  {lo:101,hi:120,name:'Peak',note:'peak standard — move deliberately'}
-];
+/* ---------------- Athlete level & exercise options ----------------
+   One overall Level (1–10) tracks the athlete. It moves on evidence from
+   finished sessions — how much got done and how hard it felt — and the bar
+   adapts: fast progress stretches it, a plateau shortens it. Per-exercise
+   Custom (sets, reps, rest) stays available as an override. */
+const LEVEL_MIN=1, LEVEL_MAX=10;
 const LV_PRESETS={
   Technique:{sets:2,repLo:12,repHi:15,rest:60},
   Volume:{sets:4,repLo:8,repHi:10,rest:90},
   Strength:{sets:4,repLo:4,repHi:6,rest:150},
   Power:{sets:5,repLo:3,repHi:5,rest:180}
 };
-function bandFor(lv){ const n=clamp(lv|0,1,LV_MAX); return LV_BANDS.find(b=>n>=b.lo&&n<=b.hi)||LV_BANDS[5]; }
+function levelState(){
+  S.level=(S.level&&typeof S.level==='object')?S.level:{};
+  const L=S.level;
+  L.n=clamp(L.n==null?1:L.n,LEVEL_MIN,LEVEL_MAX);
+  L.xp=Math.max(0,Math.round((+L.xp||0)*100)/100);
+  L.need=clamp(L.need==null?3:+L.need,2,6);
+  L.since=Math.max(0,L.since|0);
+  return L;
+}
+function levelOf(){ return levelState().n; }
+function bandFor(n){
+  n=clamp(n|0,LEVEL_MIN,LEVEL_MAX);
+  const bands=[[1,2,'Starting out'],[3,4,'Building'],[5,6,'Steady'],[7,8,'Strong'],[9,10,'Peak']];
+  const f=bands.find(b=>n>=b[0]&&n<=b[1])||bands[4];
+  return {name:f[2],note:''};
+}
+function levelCurve(n){
+  const t=(clamp(n|0,LEVEL_MIN,LEVEL_MAX)-1)/(LEVEL_MAX-1);
+  return {
+    sets:Math.max(2,Math.min(5,Math.round(2.4+2.6*t))),
+    repLo:Math.max(4,Math.round(14-9*t)),
+    repHi:Math.max(6,Math.round(15-8*t)),
+    rest:Math.round((60+105*t)/15)*15,
+    wMul:0.65+0.35*t
+  };
+}
+function goalAdjust(cfg){
+  const g=(S.plan&&S.plan.goal)||'';
+  if(g==='strength'){
+    const o={...cfg, repLo:Math.max(3,cfg.repLo-2), repHi:Math.max(4,cfg.repHi-2), rest:Math.min(240,cfg.rest+30)};
+    if(o.repHi<o.repLo) o.repHi=o.repLo;
+    return o;
+  }
+  if(g==='mobility') return {...cfg, repLo:cfg.repLo+2, repHi:cfg.repHi+2};
+  if(g==='fitness') return {...cfg, rest:Math.max(30,cfg.rest-15)};
+  return cfg;
+}
 function lvState(exId){
   const o=(S&&S.levels&&S.levels[exId])||{};
-  const lv=clamp((o.lv==null?LV_DEFAULT:o.lv)|0,1,LV_MAX);
-  const presetNames=Object.keys((S&&S.levelPresets)||{});
   const custom=(o.customPreset&&S.levelPresets[o.customPreset])||o.custom||null;
-  return {lv,custom,customPreset:o.customPreset||''};
+  return {lv:levelOf(),custom,customPreset:o.customPreset||''};
 }
 function presetSource(exId){
   const st=lvState(exId);
@@ -883,21 +950,12 @@ function presetSource(exId){
   if(st.custom) return {name:'Custom',vals:st.custom,saved:false};
   return {name:'',vals:null,saved:false};
 }
-function stageSettings(lv){
-  const n=(clamp(lv|0,1,LV_MAX)-1)/(LV_MAX-1);
-  return {
-    sets:Math.max(1,Math.min(8,Math.round(2+2.6*n))),
-    repLo:Math.max(3,Math.round(15-12*n)),
-    repHi:Math.max(5,Math.round(15-10*n)),
-    rest:Math.round((45+135*n)/15)*15,
-    wMul:0.6+0.4*n
-  };
-}
+function stageSettings(lv){ return goalAdjust(levelCurve(lv)); }
 function ladderFor(exId){ return (D.ladders&&D.ladders[exId])||[]; }
 function variantFor(exId,lv){
   const ladder=[...new Set([exId,...ladderFor(exId)])].filter(id=>EX[id]||ST[id]);
   if(ladder.length<2) return exId;
-  const n=(clamp(lv|0,1,LV_MAX)-1)/(LV_MAX-1);
+  const n=(clamp(lv|0,LEVEL_MIN,LEVEL_MAX)-1)/(LEVEL_MAX-1);
   return ladder[Math.round(n*(ladder.length-1))];
 }
 function isCondBlock(block){ return /min|sec/i.test(String((block||{}).reps||'')); }
@@ -919,23 +977,21 @@ function resolveBlock(dayId,exId){
 }
 function blocksForDay(dayId){ return (P[dayId]?P[dayId].blocks:[]).map(b=>resolveBlock(dayId,b.ex)).filter(Boolean); }
 function sessionBlocks(sess){
-  const res=blocksForDay(sess?sess.dayId:null);
+  const dayId=sess?sess.dayId:null;
+  let res=blocksForDay(dayId);
+  const maxN=(sess&&sess.maxBlocks!=null)?sess.maxBlocks:planMaxBlocks(dayId);
+  if(maxN&&res.length>maxN) res=res.slice(0,maxN);
   const rem=(sess&&sess.removed)||[];
   return rem.length?res.filter(b=>!rem.includes(b.baseEx)&&!rem.includes(b.ex)):res;
 }
-function setLv(exId,lv){
-  S.levels[exId]=S.levels[exId]||{};
-  S.levels[exId].lv=clamp(lv|0,1,LV_MAX);
-  S.levels[exId].custom=null;
-  S.levels[exId].customPreset='';
+function clearCustom(exId){
+  if(S.levels[exId]){ S.levels[exId].custom=null; S.levels[exId].customPreset=''; }
   save();
 }
 function applyPreset(exId,name){
   const vals=S.levelPresets[name]||LV_PRESETS[name];
   if(!vals) return;
-  S.levels[exId]=Object.assign({},S.levels[exId]||{lv:LV_DEFAULT});
-  /* Keep the current Stage as the reference point, but save the preset object so
-     later user edits start from this chosen setup rather than the generic curve. */
+  S.levels[exId]=Object.assign({},S.levels[exId]||{});
   S.levels[exId].custom={sets:+vals.sets||3,repLo:+vals.repLo||8,repHi:+vals.repHi||10,rest:+vals.rest||90};
   S.levels[exId].customPreset=LV_PRESETS[name]?'':name;
   save();
@@ -944,7 +1000,7 @@ function saveCustomPreset(exId,name){
   const st=lvState(exId);
   if(!st.custom) return;
   S.levelPresets[name]={...st.custom};
-  S.levels[exId]=S.levels[exId]||{};
+  S.levels[exId]=Object.assign({},S.levels[exId]||{});
   S.levels[exId].customPreset=name;
   save();
 }
@@ -953,7 +1009,7 @@ function stageLabel(exId){
   const v=variantFor(exId,st.lv);
   const nm=(EX[v]||ST[v]||EX[exId]||{name:exId}).name;
   if(st.custom||st.customPreset) return {text:(st.customPreset||'Custom')+' · '+nm,full:'Custom',custom:true};
-  return {text:'Stage '+st.lv+' · '+nm,full:'Stage '+st.lv+' · '+bandFor(st.lv).name,custom:false};
+  return {text:'Level '+st.lv+' · '+nm,full:'Level '+st.lv,custom:false};
 }
 function levelTag(exId){
   const label=stageLabel(exId);
@@ -962,24 +1018,18 @@ function levelTag(exId){
 function openLevel(id){
   const e=EX[id]||ST[id]; if(!e) return;
   const st=lvState(id), cfg=st.custom||stageSettings(st.lv);
-  const ladder=[...new Set([id,...ladderFor(id)])].filter(x=>EX[x]||ST[x]);
   const current=variantFor(id,st.lv);
   openSheet(`<div class="sheet-hd"><div style="min-width:0">
-      <div class="kicker">Difficulty for this exercise</div>
+      <div class="kicker">Sets, reps & rest</div>
       <h2 class="disp" style="font-size:34px;margin-top:4px">${esc(e.name)}</h2></div>
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <p class="small muted" style="margin-top:10px">Stage remembers your standard. Higher stages use harder movements and less reps. Edit the work and it becomes Custom.</p>
+    <p class="small muted" style="margin-top:10px">Your Level sets the starting point for this movement. Change the work here and it runs on your own setup instead.</p>
     <div class="panel" style="margin-top:16px;padding:16px">
-      <div class="between"><div><div class="kicker">Current</div>
-      <div class="stage-now">${st.custom||st.customPreset?esc(st.customPreset||'Custom'):('Stage '+st.lv+' · '+bandFor(st.lv).name)}</div>
-      <div class="small muted" style="margin-top:5px">${esc((EX[current]||ST[current]||e).name)} · ${cfg.sets} × ${repsText(cfg)} · ${cfg.rest}s rest</div></div>
-      <div class="stepper-lv"><button class="stepbtn" data-act="lv-step" data-ex="${id}" data-d="-5" aria-label="Lower stage by five">−5</button><button class="stepbtn" data-act="lv-step" data-ex="${id}" data-d="5" aria-label="Raise stage by five">+5</button></div></div>
+      <div class="between"><div><div class="kicker">${st.custom||st.customPreset?'Custom setup':'Level '+st.lv+' standard'}</div>
+      <div class="stage-now">${st.custom||st.customPreset?esc(st.customPreset||'Custom'):('Level '+st.lv+' · '+bandFor(st.lv).name)}</div>
+      <div class="small muted" style="margin-top:5px">${esc((EX[current]||ST[current]||e).name)} · ${cfg.sets} × ${repsText(cfg)} · ${cfg.rest}s rest</div></div></div>
     </div>
-    <div class="kicker" style="margin-top:20px">Stages</div>
-    <div class="lv-grid" style="margin-top:10px">
-      ${LV_BANDS.map(band=>`<button class="lv-band" data-act="lv-band" data-ex="${id}" data-lv="${band.lo}" aria-pressed="${st.lv>=band.lo&&st.lv<=band.hi}"><b>${band.name}</b><span>${band.lo}–${band.hi}</span></button>`).join('')}
-    </div>
-    <div class="kicker" style="margin-top:20px">Custom presets</div>
+    <div class="kicker" style="margin-top:20px">Presets</div>
     <p class="tiny muted" style="margin-top:7px">A preset saves the sets, reps and rest as your Custom setup.</p>
     <div class="chips" style="margin-top:10px">
       ${Object.entries(LV_PRESETS).map(([name,vals])=>`<button class="chip" data-act="lv-preset" data-ex="${id}" data-name="${name}" aria-pressed="${st.customPreset===name}">${name}</button>`).join('')}
@@ -987,42 +1037,125 @@ function openLevel(id){
     </div>
     <div class="panel" style="margin-top:16px;padding:16px">
       <div class="kicker">Custom work</div>
-      ${st.custom?`<div class="custom-note">Now Custom. Changing a Stage clears this and returns to the standard curve.</div>`:`<p class="tiny muted" style="margin-top:7px">Start from a preset above, or edit the numbers directly.</p>`}
+      ${st.custom?`<div class="custom-note">Now Custom. Your Level keeps changing for everything else; this movement stays on these numbers until you clear it.</div>`:`<p class="tiny muted" style="margin-top:7px">Start from a preset above, or edit the numbers directly.</p>`}
       ${['sets','repLo','repHi','rest'].map((field,ix)=>{
         const label=['Sets','Reps low','Reps high','Rest seconds'][ix];
         const step=field==='rest'?15:1;
         return `<div class="custom-row">
           <span class="small" style="flex:1">${label}</span>
-          <button class="stepbtn" data-act="lv-custom-step" data-ex="${id}" data-f="${field}" data-d="-${step}" aria-label="Less ${label}">−</button>
+          <button class="stepbtn" data-act="lv-custom-step" data-ex="${id}" data-f="${field}" data-d="-" data-step="${step}" aria-label="Less ${label}">−</button>
           <span class="custom-val">${cfg[field]}</span>
-          <button class="stepbtn" data-act="lv-custom-step" data-ex="${id}" data-f="${field}" data-d="${step}" aria-label="More ${label}">+</button>
+          <button class="stepbtn" data-act="lv-custom-step" data-ex="${id}" data-f="${field}" data-d="+" data-step="${step}" aria-label="More ${label}">+</button>
         </div>`;}).join('')}
       <button class="btn btn--block" style="margin-top:14px" data-act="lv-save-preset" data-ex="${id}">Save this Custom setup</button>
-      ${st.custom?`<button class="btn btn--ghost btn--block" style="margin-top:8px" data-act="lv-clear-custom" data-ex="${id}">Return to Stage ${st.lv}</button>`:''}
-    </div>
-    <div class="kicker" style="margin-top:20px">Movement by stage</div>
-    <div style="margin-top:8px">
-      ${ladder.length>1?ladder.map(vid=>{
-        const v=EX[vid]||ST[vid];
-        return `<button class="listrow" data-act="lv-movement" data-ex="${id}" data-to="${vid}">
-          <div style="min-width:0"><div class="nm">${esc(v.name)}</div><div class="sub">${esc((v.primary||[]).slice(0,2).join(' · '))} ${esc(v.equipment||'')}</div></div>
-          ${vid===current?`<span class="tag tag--sig">Current</span>`:`<span class="chev">›</span>`}
-        </button>`;}).join(''):`<div class="sub">This exercise stays the same movement; Stage changes the work.</div>`}
+      ${st.custom?`<button class="btn btn--ghost btn--block" style="margin-top:8px" data-act="lv-clear-custom" data-ex="${id}">Return to Level ${st.lv}</button>`:''}
     </div>
     <div style="height:10px"></div>`);
 }
 
-/* ---------------- session model ---------------- */
+/* ---------------- adaptive level progress ----------------
+   Every finished session (with its effort answer) adds progress. The bar to
+   the next level stretches when levels come quickly and shortens when they
+   don't, staying between 2 and 6 points. */
+const EFFORT_LABEL={easy:'Easy',ok:'Right',hard:'Very hard'};
+function sessionDoneRatio(sess){
+  if(!sess) return 0;
+  const blocks=sessionBlocks(sess); let total=0,done=0;
+  blocks.forEach(b=>{
+    const e=sess.entries&&sess.entries[b.ex]; if(e&&e.skipped) return;
+    total+=b.sets;
+    if(e) done+=e.sets.filter(x=>x.done).length;
+  });
+  return total?clamp(done/total,0,1):0;
+}
+function awardSession(sess,effort){
+  const L=levelState();
+  if(L.n>=LEVEL_MAX){ L.since++; return {leveled:false,level:L.n,pts:0,top:true}; }
+  const ratio=sessionDoneRatio(sess);
+  const eMul={easy:1.25,ok:1.0,hard:0.65}[effort]||1;
+  const pts=Math.round(Math.max(0.25,Math.min(1.25,ratio*eMul))*100)/100;
+  L.xp=Math.round((L.xp+pts)*100)/100;
+  L.since++;
+  let leveled=false;
+  while(L.xp>=L.need&&L.n<LEVEL_MAX){
+    L.xp=Math.round((L.xp-L.need)*100)/100;
+    L.n++; leveled=true;
+    if(L.since<=3) L.need=Math.min(6,L.need+1);
+    else if(L.since>=6) L.need=Math.max(2,L.need-1);
+    L.since=0;
+  }
+  if(!leveled&&L.since>=6) L.need=Math.max(2,L.need-1);
+  return {leveled,level:L.n,pts};
+}
+function fmtXp(n){ n=Math.round((+n||0)*10)/10; return (Math.abs(n-Math.round(n))<0.05)?String(Math.round(n)):n.toFixed(1); }
+function openLevelInfo(){
+  const L=levelState(), cur=stageSettings(L.n), nxt=L.n<LEVEL_MAX?stageSettings(L.n+1):null;
+  const pct=L.n>=LEVEL_MAX?100:clamp(Math.round(L.xp/L.need*100),0,100);
+  openSheet(`<div class="sheet-hd"><div style="min-width:0">
+      <div class="kicker">Your level</div>
+      <h2 class="disp" style="font-size:38px;margin-top:4px">Level ${L.n} <span style="font-size:15px;font-family:var(--ui);font-weight:700;color:var(--muted);letter-spacing:0">${esc(bandFor(L.n).name)}</span></h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="panel" style="margin-top:14px;padding:16px">
+      <div class="kicker">${L.n>=LEVEL_MAX?'Top level':'Toward Level '+(L.n+1)}</div>
+      <div class="between" style="margin-top:8px;align-items:baseline"><b style="font-size:22px;font-weight:800">${L.n>=LEVEL_MAX?'Peak':fmtXp(L.xp)+' / '+L.need}</b><span class="tiny muted">${L.n>=LEVEL_MAX?'Nothing above this':'points'}</span></div>
+      <div class="lvlbar"><i style="width:${pct}%"></i></div>
+    </div>
+    <p class="small muted" style="margin-top:14px">Your Level is one number for the whole routine, and it moves from what you finish, not from a calendar. A session where you got everything done and answered <b>Easy</b> moves faster. A partial session, or one that felt <b>Very hard</b>, moves slower.</p>
+    <p class="small muted" style="margin-top:10px">The pace adjusts itself. When levels come quickly the bar to the next one stretches; when it stops moving for a few sessions it shortens, so progress never stalls completely.</p>
+    <div class="panel" style="margin-top:16px;padding:14px">
+      <div class="kicker">This level runs</div>
+      <div class="small" style="margin-top:7px">${cur.sets} sets · ${repsText(cur)} reps · ${cur.rest}s rest</div>
+      ${nxt?`<div class="kicker" style="margin-top:12px">Level ${L.n+1} runs</div><div class="small" style="margin-top:7px">${nxt.sets} sets · ${repsText(nxt)} reps · ${nxt.rest}s rest</div>`:''}
+    </div>
+    <div style="height:10px"></div>`);
+}
+
+/* ---------------- session model ---------------- *//* ---------------- session model ---------------- */
+/* ---------------- goal, schedule ------------
+   The questionnaire builds a plan: goal, session length, days per week and
+   a week layout. The schedule belongs to the user; the plan only seeds it. */
+const GOALS={
+  strength:{name:'Get stronger',blurb:'Heavier lifts with clean form.',slots:{2:['A','B'],3:['A','B','C'],4:['A','B','C','R2'],5:['A','R1','B','C','R2']}},
+  muscle:{name:'Build muscle',blurb:'Steady volume and more size.',slots:{2:['A','B'],3:['A','B','C'],4:['A','B','C','R2'],5:['A','B','C','R1','R2']}},
+  fitness:{name:'Get fitter & leaner',blurb:'More energy, less fat, everyday strength.',slots:{2:['A','R2'],3:['A','B','R2'],4:['A','R1','B','R2'],5:['A','B','R1','C','R2']}},
+  mobility:{name:'Move & feel better',blurb:'Mobility, posture and fewer aches.',slots:{2:['R1','R2'],3:['R1','A','R2'],4:['R1','A','R2','B'],5:['R1','A','R2','B','C']}}
+};
+const WEEKDAY_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DOW_PRESET={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4]};
+function slotsFor(goal,days){
+  const g=GOALS[goal]||GOALS.fitness;
+  return (g.slots[clamp(days|0,2,5)]||g.slots[3]).slice();
+}
+function defaultWeekdays(days){ return (DOW_PRESET[clamp(days|0,2,5)]||DOW_PRESET[3]).slice(); }
+function buildSchedule(goal,days,weekdays){
+  const n=clamp(days|0,2,5), slots=slotsFor(goal,n);
+  const wds=(weekdays&&weekdays.length?weekdays:defaultWeekdays(n)).slice().sort((a,b)=>a-b).slice(0,n);
+  const sched=['','','','','','',''];
+  wds.forEach((wd,i)=>{ if(slots[i]!=null) sched[wd]=slots[i]; });
+  return sched;
+}
+function scheduleOf(){
+  return (S.plan&&Array.isArray(S.plan.schedule)&&S.plan.schedule.length===7)?S.plan.schedule:null;
+}
+function trainingDaysPerWeek(){ const sc=scheduleOf(); return sc?Math.max(1,sc.filter(Boolean).length):5; }
+function planMaxBlocks(dayId){
+  const mins=+(S.plan&&S.plan.minutes)||0;
+  const d=P[dayId]; if(!d||!d.blocks) return 0;
+  if(!mins) return 0;
+  const n=mins<=30?4:mins<=45?5:mins<=60?7:99;
+  return Math.min(n,d.blocks.length);
+}
 function dayForDate(k){
-  const wd=parseKey(k).getDay();
-  return WD2DAY[wd]||null;
+  const sc=scheduleOf(); const dt=parseKey(k);
+  if(sc) return sc[(dt.getDay()+6)%7]||null;
+  return WD2DAY[dt.getDay()]||null;
 }
 function getSession(k,create,dayId){
   if(S.sessions[k]) return S.sessions[k];
   if(!create) return null;
   const id=dayId||dayForDate(k);
   if(!id) return null;
-  S.sessions[k]={dayId:id,startedAt:null,endedAt:null,pausedMs:0,pausedAt:null,entries:{},warmup:{},cooldown:{},autoSwaps:[],removed:[]};
+  S.sessions[k]={dayId:id,startedAt:null,endedAt:null,pausedMs:0,pausedAt:null,entries:{},warmup:{},cooldown:{},autoSwaps:[],removed:[],maxBlocks:planMaxBlocks(id)};
   return S.sessions[k];
 }
 function entryFor(sess,exId){
@@ -1174,17 +1307,17 @@ function setAccent(a){
 function weekDays(){
   const now=new Date(), mon=new Date(now);
   mon.setDate(now.getDate()-((now.getDay()+6)%7));
-  return DAY_ORDER.map((id,i)=>{
+  return Array.from({length:7},(_,i)=>{
     const d=new Date(mon); d.setDate(mon.getDate()+i);
-    const k=dkey(d), s=S.sessions[k];
-    return {id,k,date:d,done:!!(s&&s.endedAt),now:k===todayKey(),kind:P[id].kind};
+    const k=dkey(d), s=S.sessions[k], slot=dayForDate(k);
+    return {id:slot||'',slot,k,date:d,done:!!(s&&s.endedAt),now:k===todayKey(),kind:slot?(P[slot]?P[slot].kind:'strength'):'rest'};
   });
 }
 function weekRailHTML(){
   return `<div class="weekrail" role="tablist" aria-label="This week">${weekDays().map(w=>`
     <button class="wtick" data-kind="${w.kind}" data-state="${w.done?'done':w.now?'now':'todo'}"
-      data-act="jump-day" data-day="${w.id}" data-key="${w.k}" aria-label="${esc(P[w.id].title)}">`+
-      `<b></b><span>${w.id==='R1'?'R1':w.id==='R2'?'R2':w.id}</span></button>`).join('')}</div>`;
+      ${w.slot?`data-act="jump-day" data-day="${w.slot}" data-key="${w.k}"`:'data-act="rest-info"'} aria-label="${w.slot&&P[w.slot]?esc(P[w.slot].title):'Rest day'}">`+
+      `<b></b><span>${w.slot?esc(w.slot):'·'}</span></button>`).join('')}</div>`;
 }
 
 /* ---------------- current position ---------------- */
@@ -1262,7 +1395,7 @@ function topSlotHTML(){
   }
   if(t.type==='streak'){
     const n=streakDays(), wk=weekTotals();
-    return `<section class="topslot topslot--streak"><div class="kicker">Streak</div><div class="topslot-num">${n}<span>${n===1?'day in a row':'days in a row'}</span></div><div class="tiny muted" style="margin-top:6px">${wk.done} of 5 sessions this week · ${wk.sets} sets</div>${edit}</section>`;
+    return `<section class="topslot topslot--streak"><div class="kicker">Streak</div><div class="topslot-num">${n}<span>${n===1?'day in a row':'days in a row'}</span></div><div class="tiny muted" style="margin-top:6px">${wk.done} of ${trainingDaysPerWeek()} sessions this week · ${wk.sets} sets</div>${edit}</section>`;
   }
   return ghost;
 }
@@ -1432,42 +1565,189 @@ function tempoHTML(exId,key){
 /* ---------------- today ---------------- */
 function viewToday(){
   const k=todayKey(), sess=S.sessions[k];
-  if(!S.profile.onboarded) return introHTML();
+  if(QS||!S.profile.onboarded) return qHTML();
   if(!sess||!sess.startedAt) return readyHTML(k);
   if(sess.endedAt) return doneHTML(k,sess);
   return activeHTML(k,sess);
 }
 
-function introHTML(){
+/* ---------------- questionnaire: goal, time, days ----------------
+   First run builds a plan from four short questions. Retake it from You any
+   time; schedule can be edited separately without redoing this. */
+let QS=null;
+const Q_GOALS=Object.keys(GOALS).map(id=>({id,name:GOALS[id].name,line:GOALS[id].blurb}));
+const Q_TIME=[
+  {id:30,name:'About 30 minutes',line:'Short and focused.'},
+  {id:45,name:'About 45 minutes',line:'A steady session.'},
+  {id:60,name:'About an hour',line:'Time for the full list.'},
+  {id:75,name:'Over an hour',line:'No rush.'}
+];
+const Q_DAYS=[
+  {id:2,name:'2 days a week',line:'Every few days.'},
+  {id:3,name:'3 days a week',line:'The usual starting point.'},
+  {id:4,name:'4 days a week',line:'A steady rhythm.'},
+  {id:5,name:'5 days a week',line:'Most days.'}
+];
+const Q_TOTAL=4;
+function newQuestionnaire(retake){
+  const p=S.plan||{};
+  return {step:0,goal:p.goal||'',minutes:p.minutes||45,days:p.days||3,units:S.profile.units||'lb',retake:!!retake,schedule:Array.isArray(p.schedule)?p.schedule.slice():null};
+}
+function qPreviewSchedule(q){
+  const wds=q.schedule?q.schedule.map((v,i)=>v?i:-1).filter(i=>i>=0):null;
+  const keep=(wds&&wds.length===+q.days)?wds:null;
+  return buildSchedule(q.goal||'fitness',+q.days,keep);
+}
+function qCanNext(q){
+  return q.step===0?!!q.goal:q.step===1?!!q.minutes:q.step===2?!!q.days:true;
+}
+function qHTML(){
+  const q=QS||newQuestionnaire(false), step=q.step;
+  let body='';
+  if(step===0){
+    body=`<div class="kicker">Question 1 of ${Q_TOTAL}</div>
+      <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">What are you after?</h1>
+      <p class="small muted" style="margin-top:10px;max-width:40ch">Pick the closest one. You can retake this any time from You.</p>
+      <div class="qopts">${Q_GOALS.map(o=>`<button class="qopt" data-act="q-pick" data-f="goal" data-v="${o.id}" aria-pressed="${q.goal===o.id}"><span class="qn"><b>${esc(o.name)}</b><small>${esc(o.line)}</small></span><span class="qradio" aria-hidden="true"></span></button>`).join('')}</div>`;
+  } else if(step===1){
+    body=`<div class="kicker">Question 2 of ${Q_TOTAL}</div>
+      <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">How long have you got?</h1>
+      <p class="small muted" style="margin-top:10px;max-width:40ch">A typical session from start to finish. Shorter sessions show fewer movements.</p>
+      <div class="qopts">${Q_TIME.map(o=>`<button class="qopt" data-act="q-pick" data-f="minutes" data-v="${o.id}" aria-pressed="${q.minutes===+o.id}"><span class="qn"><b>${esc(o.name)}</b><small>${esc(o.line)}</small></span><span class="qradio" aria-hidden="true"></span></button>`).join('')}</div>`;
+  } else if(step===2){
+    body=`<div class="kicker">Question 3 of ${Q_TOTAL}</div>
+      <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">How many days a week?</h1>
+      <p class="small muted" style="margin-top:10px;max-width:40ch">Pick what you can keep up. You can change the exact days later.</p>
+      <div class="qopts">${Q_DAYS.map(o=>`<button class="qopt" data-act="q-pick" data-f="days" data-v="${o.id}" aria-pressed="${q.days===+o.id}"><span class="qn"><b>${esc(o.name)}</b><small>${esc(o.line)}</small></span><span class="qradio" aria-hidden="true"></span></button>`).join('')}</div>`;
+  } else {
+    const sc=qPreviewSchedule(q);
+    const g=GOALS[q.goal]||GOALS.fitness;
+    body=`<div class="kicker">Last step</div>
+      <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">Your plan</h1>
+      <p class="small muted" style="margin-top:10px;max-width:40ch">Built from those answers. Every part of it can change later in You.</p>
+      <div class="panel" style="margin-top:16px;padding:6px 14px">
+        <div class="listrow"><div><div class="nm">${esc(g.name)}</div><div class="sub">Goal</div></div></div>
+        <div class="listrow"><div><div class="nm">About ${+q.minutes} minutes a session</div><div class="sub">Time</div></div></div>
+        <div class="listrow" style="border-bottom:0"><div><div class="nm">${+q.days} days a week</div><div class="sub">Schedule</div></div></div>
+      </div>
+      <div class="kicker" style="margin-top:18px">Your week</div>
+      <div class="qweek">${WEEKDAY_NAMES.map((nm,i)=>`<div class="qwd" data-on="${sc[i]?1:0}" data-kind="${sc[i]&&P[sc[i]]?P[sc[i]].kind:'rest'}"><b>${sc[i]?esc(sc[i]):'·'}</b><span>${nm}</span></div>`).join('')}</div>
+      <div class="kicker" style="margin-top:18px">Weight units</div>
+      <div class="units2" role="group" aria-label="Units" style="margin-top:10px;max-width:220px">
+        <button class="btn" data-act="q-units" data-u="lb" aria-pressed="${q.units!=='kg'}">LB</button>
+        <button class="btn" data-act="q-units" data-u="kg" aria-pressed="${q.units==='kg'}">KG</button>
+      </div>`;
+  }
   return `<div class="fade">
-    <div class="weekstrip" aria-label="This week's plan">
-      <div class="kicker">This week · five days</div>
-      <div class="weekstrip-row">
-        ${DAY_ORDER.map((id,ix)=>{const dd=P[id];const isT=ix===(new Date().getDay()+6)%7;return `<div class="wcell" data-kind="${dd.kind}"${isT?' data-today="1"':''}><b>${id}</b><span>${isT?'Today':(dd.kind==='strength'?'Lift':'Easy')}</span><i></i></div>`}).join('')}
+    <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding-top:calc(var(--safe-t) + 18px) var(--pad) 4px">
+      <div class="wordmark">SURGE<i>.</i></div>
+      ${q.retake?`<button class="tiny muted" data-act="q-close" style="text-decoration:underline">Cancel</button>`:''}
+    </div>
+    <div class="sect qwrap" style="padding:8px var(--pad) 24px">
+      <div class="qdots" aria-hidden="true">${Array.from({length:Q_TOTAL},(_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div>
+      ${body}
+      <div class="qnav">
+        ${step>0?`<button class="btn" data-act="q-back">Back</button>`:''}
+        ${step<Q_TOTAL-1?`<button class="btn btn--primary" data-act="q-next" ${qCanNext(q)?'':'disabled'}>Next</button>`
+          :`<button class="btn btn--primary" data-act="q-finish">Build my plan</button>`}
       </div>
-    </div>
-    <div class="sect">
-      <div class="kicker">Training log</div>
-      <h1 class="disp" style="font-size:clamp(40px,11.5vw,64px);margin-top:10px;overflow-wrap:break-word">Today’s session is ready.</h1>
-      <p class="small muted" style="margin-top:16px;max-width:38ch">Monday to Friday, open the app and lift. Every movement has a video. Your last numbers sit next to the bar.</p>
-    </div>
-    <div class="panel sect">
-      <div class="head"><h2>Units</h2></div>
-      <div class="units2" role="group" aria-label="Units">
-        <button class="btn" data-act="units" data-u="lb" aria-pressed="${S.profile.units==='lb'}">LB</button>
-        <button class="btn" data-act="units" data-u="kg" aria-pressed="${S.profile.units==='kg'}">KG</button>
-      </div>
-      <p class="tiny muted" style="margin-top:12px">Nothing to sign up for. This screen shows once.</p>
-      <button class="btn btn--primary btn--block sticky-cta" style="margin-top:18px;height:56px" data-act="begin">Open today’s session</button>
-    </div>
-    <div class="panel sect">
-      <div class="head"><h2>The week</h2></div>
-      ${DAY_ORDER.map(id=>{const d=P[id];return `<div class="listrow" style="cursor:default">
-        <div><div class="nm">${esc(d.title)}</div><div class="sub">${esc(d.subtitle)} · ${esc(d.duration)}</div></div>
-        <span class="tag ${d.kind==='strength'?'tag--sig':''}">${d.kind==='strength'?'Lift':'Easy'}</span>
-      </div>`}).join('')}
     </div>
   </div>`;
+}
+function renderQuestionnaire(r){
+  stopVideos(document);
+  document.body.classList.add('inq');
+  $('view').innerHTML=qHTML();
+  document.querySelectorAll('.tabbar a').forEach(a=>a.removeAttribute('aria-current'));
+  const dock=$('dock'); if(dock){ dock.innerHTML=''; dock.classList.remove('on','mini'); }
+  document.body.classList.remove('hasdock','dockmini');
+  window.scrollTo(0,0);
+  lastRenderRoute=r;
+}
+function startQuestionnaire(retake){
+  QS=newQuestionnaire(retake);
+  closeSheet();
+  render();
+}
+function finishQuestionnaire(){
+  const q=QS; if(!q) return;
+  if(!q.goal||!q.minutes||!q.days){ toast('Pick an option to continue.'); return; }
+  const first=!S.profile.onboarded;
+  const sc=qPreviewSchedule(q);
+  S.plan=Object.assign({},S.plan||{},{goal:q.goal,minutes:+q.minutes,days:+q.days,schedule:sc,setAt:Date.now()});
+  S.profile.units=q.units||S.profile.units||'lb';
+  S.profile.onboarded=true;
+  QS=null;
+  document.body.classList.remove('inq');
+  save(); render();
+  if(first&&!S.profile.tourDone){ setTimeout(()=>{ if(!QS&&!tourEl) startTour(); },650); }
+  else toast('Plan updated.');
+}
+
+/* ---------------- schedule editor ---------------- */
+function openScheduleSheet(){
+  const p=S.plan||{};
+  const goal=p.goal||'fitness';
+  const sc=scheduleOf()||buildSchedule(goal,p.days||3);
+  const list=WEEKDAY_NAMES.map((nm,i)=>({nm,i,slot:sc[i]||''}));
+  const onN=sc.filter(Boolean).length;
+  openSheet(`<div class="sheet-hd"><div style="min-width:0">
+      <div class="kicker">Your week</div>
+      <h2 class="disp" style="font-size:34px;margin-top:4px">Schedule</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:10px">Tap the days you can train. Sessions line up in order across the days you pick — one to five a week.</p>
+    <div class="wdrow" role="group" aria-label="Training days">
+      ${list.map(d=>`<button class="wdpick" data-act="sched-day" data-wd="${d.i}" aria-pressed="${!!d.slot}"><b>${d.nm[0]}</b><span>${d.nm}</span></button>`).join('')}
+    </div>
+    <div class="kicker" style="margin-top:20px">This week · ${onN} ${onN===1?'day':'days'}</div>
+    <div style="margin-top:8px">
+      ${list.filter(d=>d.slot).map(d=>{const pd=P[d.slot];return `<div class="listrow" style="cursor:default"><div><div class="nm">${esc(pd?pd.title:d.slot)}</div><div class="sub">${d.nm}${pd?' · '+esc(pd.kind==='strength'?'Strength':(pd.kind==='recovery'?'Recovery':pd.kind)):''}</div></div><span class="tag ${pd&&pd.kind==='strength'?'tag--sig':''}">${esc(d.slot)}</span></div>`;}).join('')||`<div class="empty">No days picked yet.</div>`}
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <button class="btn" data-act="sched-reset">Space evenly</button>
+      <button class="btn btn--primary" data-act="close-sheet">Done</button>
+    </div>
+    <div class="note" style="margin-top:16px">Session types follow your goal. To change the goal, time or days, retake the questionnaire from You.</div>
+    <div style="height:10px"></div>`);
+}
+function toggleScheduleDay(wd){
+  const p=S.plan||{};
+  const goal=p.goal||'fitness';
+  let sc=(scheduleOf()||buildSchedule(goal,p.days||3)).slice();
+  if(sc[wd]) sc[wd]='';
+  else sc[wd]='?';
+  const count=sc.filter(Boolean).length;
+  if(count<1){ toast('Keep at least one day.'); return; }
+  if(count>5){ toast('Five days is the most.'); return; }
+  const wds=sc.map((v,i)=>v?i:-1).filter(i=>i>=0);
+  const slots=slotsFor(goal,clamp(count,2,5));
+  const next=['','','','','','',''];
+  wds.forEach((d,i)=>{ if(slots[i]!=null) next[d]=slots[i]; });
+  S.plan=Object.assign({},p,{goal,days:count,schedule:next});
+  save(); openScheduleSheet(); render();
+}
+function resetScheduleEvenly(){
+  const p=S.plan||{};
+  const goal=p.goal||'fitness', days=clamp((scheduleOf()||[]).filter(Boolean).length||p.days||3,2,5);
+  S.plan=Object.assign({},p,{goal,days,schedule:buildSchedule(goal,days)});
+  save(); openScheduleSheet(); render();
+  toast('Week spaced evenly.');
+}
+
+/* ---------------- end-of-session effort ---------------- */
+function openEffort(key){
+  const s=S.sessions[key]; if(!s) return;
+  openSheet(`<div class="sheet-hd"><div style="min-width:0">
+      <div class="kicker">Session done</div>
+      <h2 class="disp" style="font-size:34px;margin-top:4px">How did that feel?</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:10px">This is how your Level reads the session. There is no wrong answer.</p>
+    <div class="qopts">
+      <button class="qopt" data-act="finish-rate" data-key="${esc(key)}" data-r="easy"><span class="qn"><b>Easy</b><small>Could have done more.</small></span><span class="chev">›</span></button>
+      <button class="qopt" data-act="finish-rate" data-key="${esc(key)}" data-r="ok"><span class="qn"><b>Right</b><small>Felt like the plan.</small></span><span class="chev">›</span></button>
+      <button class="qopt" data-act="finish-rate" data-key="${esc(key)}" data-r="hard"><span class="qn"><b>Very hard</b><small>Close to my limit.</small></span><span class="chev">›</span></button>
+    </div>
+    <div style="height:10px"></div>`);
 }
 
 function readyHTML(k){
@@ -1491,12 +1771,13 @@ function readyHTML(k){
   return `<div class="fade">
     ${todayTopHTML(null)}
     <div class="station">
-      <div class="station-ghost">${pad2(DAY_ORDER.indexOf(dayId)+1)}</div>
-      <div class="kicker">Today · ${esc(d.duration)}</div>
+      <div class="station-ghost">${esc(dayId)}</div>
+      <div class="kicker">Today · ${S.plan&&S.plan.minutes?('about '+S.plan.minutes+' min'):esc(d.duration)}</div>
       <h1>${esc(d.title)}</h1>
       <div class="station-meta">
         <span class="tag">${blocks.length} movements</span>
         <span class="tag ${d.kind==='strength'?'tag--sig':''}">${d.kind==='strength'?'Strength':'Recovery'}</span>
+        <button class="tag" data-act="level-info" style="cursor:pointer">Level ${levelOf()} ›</button>
       </div>
       <button class="btn btn--primary btn--block" style="margin-top:16px;height:56px" data-act="start" data-day="${dayId}">
         Start ${esc(d.title)}
@@ -1572,7 +1853,8 @@ function activeHTML(k,sess){
       <h1>${esc(e.name)}</h1>
       <div class="station-meta">
         <span class="tag tag--sig">${b.sets} × ${esc(b.reps)}</span>
-        <button class="tag" data-act="open-level" data-ex="${b.ex}" data-base="${b.baseEx}" style="cursor:pointer">${customName?esc(customName):('Stage '+b.lvl)} ›</button>
+        <button class="tag" data-act="level-info" style="cursor:pointer">Level ${b.lvl} ›</button>
+        ${customName?`<span class="tag tag--sig">${esc(customName)}</span>`:''}
         <button class="tag" data-act="open-ex" data-ex="${b.ex}" style="cursor:pointer">Guide ›</button>
       </div>
     </div>
@@ -1641,6 +1923,11 @@ function doneHTML(k,sess){
   </div>`;
 }
 function nextDayId(cur){
+  const sc=scheduleOf();
+  if(sc){
+    const wd=(new Date().getDay()+6)%7;
+    for(let i=1;i<=7;i++){ const slot=sc[(wd+i)%7]; if(slot) return slot; }
+  }
   const i=DAY_ORDER.indexOf(cur);
   return DAY_ORDER[(i+1)%DAY_ORDER.length];
 }
@@ -1652,12 +1939,9 @@ function libItems(){
 }
 function libFiltered(){
   const q=(LIB.q||'').toLowerCase().trim();
-  const lvVals=Object.values(S.levels||{}).map(v=>clamp(v.lv==null?LV_DEFAULT:v.lv,1,LV_MAX));
-  const med=lvVals.length?lvVals.sort((a,b)=>a-b)[Math.floor(lvVals.length/2)]:LV_DEFAULT;
   return libItems().filter(e=>{
     if(q&&!(e.name+' '+(e.primary||[]).join(' ')+' '+(e.secondary||[]).join(' ')+' '+(e.equipment||'')).toLowerCase().includes(q)) return false;
     if(LIB.muscle&&!(e.primary||[]).some(m=>m.toLowerCase().includes(LIB.muscle.toLowerCase()))) return false;
-    if(LIB.near){ if(Math.abs(lvState(e.id).lv-med)>20) return false; }
     return true;
   });
 }
@@ -1681,9 +1965,8 @@ function viewLibrary(){
         ${LIB.q?`<button data-act="lib-clear" style="color:var(--muted);font-size:16px">×</button>`:''}
       </div>
       <div class="chips" data-swipe="chips">
-        <button class="chip" aria-pressed="${!LIB.muscle&&!LIB.near}" data-act="lib-muscle" data-m="">All</button>
+        <button class="chip" aria-pressed="${!LIB.muscle}" data-act="lib-muscle" data-m="">All</button>
         ${['Chest','Back','Shoulders','Arms','Quads','Hamstrings','Glutes','Core','Mobility'].map(m=>`<button class="chip" aria-pressed="${LIB.muscle===m}" data-act="lib-muscle" data-m="${m}">${m}</button>`).join('')}
-        <button class="chip" aria-pressed="${LIB.near}" data-act="lib-near">Near my level</button>
       </div>`}
     </div>
     ${isLearn?learnHTML():libGridHTML()}
@@ -1745,7 +2028,7 @@ function viewProgress(){
 
   return `<div class="fade">
     <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding:calc(var(--safe-t) + 18px) var(--pad) 4px">
-      <div class="wordmark">SURGE<i>.</i></div><div class="tiny muted">${keys.length?keys.length+' sessions':'no sessions yet'}</div>
+      <div class="wordmark">SURGE<i>.</i></div><div class="tiny muted">${keys.length?keys.length+' sessions':'no sessions yet'} · Level ${levelOf()}</div>
     </div>
     <div class="sect" style="padding:8px var(--pad) 4px">
       <div class="kicker">The record</div>
@@ -1792,6 +2075,11 @@ function viewProgress(){
 function viewYou(){
   const dark=document.documentElement.dataset.theme!=='light';
   const offN=EQUIP_LIST.filter(([k])=>S.equipment[k]===false).length;
+  const L=levelState();
+  const goalName=(S.plan&&GOALS[S.plan.goal]&&GOALS[S.plan.goal].name)||'No goal yet';
+  const planSub=(S.plan&&S.plan.minutes?('About '+S.plan.minutes+' min a session · '):'')+(S.plan?(S.plan.days+' days a week'):'Take the questionnaire to build your week');
+  const scNow=scheduleOf();
+  const schedText=scNow?scNow.map((v,i)=>v?WEEKDAY_NAMES[i]:'').filter(Boolean).join(' · '):'Mon – Fri';
   const chev=`<svg class="disc-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
   return `<div class="fade">
     <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding:calc(var(--safe-t) + 18px) var(--pad) 4px">
@@ -1800,6 +2088,15 @@ function viewYou(){
     <div class="sect" style="padding:8px var(--pad) 4px">
       <div class="kicker">Setup</div>
       <h1 class="disp" style="font-size:clamp(30px,9vw,42px);margin-top:6px">You</h1>
+    </div>
+    <div class="panel sect">
+      <div class="head"><h2>Plan</h2><button class="tiny muted" data-act="q-retake" style="text-decoration:underline">Retake</button></div>
+      <div class="listrow"><div><div class="nm">${esc(goalName)}</div><div class="sub">${esc(planSub)}</div></div>
+        <button class="btn btn--sm" data-act="q-retake">${S.plan?'Change':'Take'}</button></div>
+      <div class="listrow"><div><div class="nm">Schedule</div><div class="sub">${esc(schedText)}</div></div>
+        <button class="btn btn--sm" data-act="sched-open">Edit</button></div>
+      <div class="listrow" style="border-bottom:0"><div><div class="nm">Level ${L.n} · ${esc(bandFor(L.n).name)}</div><div class="sub">${L.n>=LEVEL_MAX?'Top level':fmtXp(L.xp)+' of '+L.need+' toward Level '+(L.n+1)}</div></div>
+        <button class="btn btn--sm" data-act="level-info">Details</button></div>
     </div>
     <div class="panel sect">
       <div class="head"><h2>Preferences</h2></div>
@@ -1917,7 +2214,7 @@ function openExercise(id){
     </div><button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="station-meta" style="margin:12px 0 14px">
       ${e.equipment&&e.equipment!=='None'?`<span class="tag">${esc(e.equipment)}</span>`:''}
-      <button class="tag" data-act="open-level" data-ex="${id}" style="cursor:pointer">${esc(label.custom?(S.levels[id]&&S.levels[id].customPreset||'Custom'):('Stage '+lvState(id).lv+' · '+bandFor(lvState(id).lv).name))} ›</button>
+      <button class="tag" data-act="open-level" data-ex="${id}" style="cursor:pointer">${label.custom?esc((S.levels[id]&&S.levels[id].customPreset)||'Custom'):'Sets & reps'} ›</button>
     </div>
     ${inPlan&&b&&b.note?`<p class="tiny muted" style="margin:0 0 12px">${esc(b.note)}</p>`:''}
     ${inPlan?tempoHTML(id,k):''}
@@ -1958,7 +2255,7 @@ function openSwap(fromId){
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p class="small muted" style="margin:10px 0 14px">Same muscles, different gear. Logged sets stay put.</p>
     ${list.map(id=>{const e=EX[id];return `<button class="listrow" data-act="do-swap" data-from="${fromId}" data-to="${id}">
-      <div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${esc((e.primary||[]).slice(0,2).join(' · '))} ${esc(e.equipment||'')} · keeps Stage ${lvState(fromId).lv}</div></div>
+      <div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${esc((e.primary||[]).slice(0,2).join(' · '))} ${esc(e.equipment||'')} · same level</div></div>
       <span class="chev">›</span></button>`}).join('')||`<div class="empty">No obvious swap for this one.</div>`}
   `);
 }
@@ -2126,6 +2423,11 @@ function route(){
 let lastRenderRoute=null;
 function render(){
   const r=route();
+  if(QS||!S.profile.onboarded){
+    if(!QS) QS=newQuestionnaire(false);
+    return renderQuestionnaire(r);
+  }
+  document.body.classList.remove('inq');
   const keepScroll=(r===lastRenderRoute)&&lastRenderRoute!==null;
   const y=keepScroll?window.scrollY:0;
   stopVideos(document);
@@ -2152,7 +2454,25 @@ document.addEventListener('click',ev=>{
 
   switch(act){
     case 'close-sheet': closeSheet(); break;
-    case 'begin': S.profile.onboarded=true; save(); render(); buzz(18); if(!S.profile.tourDone) setTimeout(()=>startTour(),350); break;
+    case 'q-pick': {
+      if(!QS) break;
+      const f=el.dataset.f, v=el.dataset.v;
+      if(f==='goal'){ QS.goal=v; render(); }
+      else if(f==='minutes'){ QS.minutes=+v; render(); }
+      else if(f==='days'){ QS.days=+v; render(); }
+      break;
+    }
+    case 'q-next': { if(!QS||!qCanNext(QS)) break; QS.step=Math.min(Q_TOTAL-1,QS.step+1); render(); break; }
+    case 'q-back': { if(!QS) break; QS.step=Math.max(0,QS.step-1); render(); break; }
+    case 'q-units': { if(!QS) break; QS.units=el.dataset.u==='kg'?'kg':'lb'; render(); break; }
+    case 'q-finish': finishQuestionnaire(); break;
+    case 'q-close': { if(QS&&QS.retake){ QS=null; document.body.classList.remove('inq'); render(); } break; }
+    case 'q-retake': startQuestionnaire(true); break;
+    case 'sched-open': openScheduleSheet(); break;
+    case 'sched-day': toggleScheduleDay(+el.dataset.wd); break;
+    case 'sched-reset': resetScheduleEvenly(); break;
+    case 'level-info': openLevelInfo(); break;
+    case 'rest-info': toast('Rest day. Nothing scheduled.'); break;
     case 'units': S.profile.units=el.dataset.u; save(); render(); break;
     case 'theme': setTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); render(); break;
     case 'equip': {
@@ -2232,26 +2552,8 @@ document.addEventListener('click',ev=>{
     case 'accent': { setAccent(el.dataset.a); render(); break; }
     case 'lib-tab': LIB.tab=el.dataset.t; paintLibFull(); break;
     case 'lib-muscle': LIB.muscle=el.dataset.m; paintLibFull(); break;
-    case 'lib-near': LIB.near=!LIB.near; paintLibFull(); break;
     case 'lib-clear': LIB.q=''; LIB.muscle=''; LIB.near=false; paintLibFull(); break;
-    case 'open-level': openLevel(el.dataset.base||el.dataset.ex); break;
-    case 'lv-band': {
-      const exId=el.dataset.ex, band=LV_BANDS.find(x=>x.lo===+el.dataset.lv);
-      if(!band) break;
-      setLv(exId,band.lo);
-      openLevel(exId);
-      render();
-      toast('Stage '+band.lo+' · '+band.name);
-      break;
-    }
-    case 'lv-step': {
-      const exId=el.dataset.ex, d=+el.dataset.d;
-      setLv(exId,lvState(exId).lv+d);
-      openLevel(exId);
-      render();
-      toast('Stage '+lvState(exId).lv+' · '+bandFor(lvState(exId).lv).name);
-      break;
-    }
+    case 'open-level': openLevel(el.dataset.ex); break;
     case 'lv-preset': {
       const exId=el.dataset.ex, name=el.dataset.name;
       applyPreset(exId,name);
@@ -2261,12 +2563,12 @@ document.addEventListener('click',ev=>{
       break;
     }
     case 'lv-custom-step': {
-      const exId=el.dataset.ex, f=el.dataset.f, d=+el.dataset.d;
+      const exId=el.dataset.ex, f=el.dataset.f, sign=el.dataset.d==='-'?-1:1, step=+el.dataset.step||1;
       const st=lvState(exId);
       const cfg=st.custom?{...st.custom}:{...stageSettings(st.lv)};
-      cfg[f]=clamp(Math.round((+cfg[f]||0)+d),f==='sets'?1:f==='rest'?0:1,f==='sets'?8:f==='rest'?300:60);
+      cfg[f]=clamp(Math.round((+cfg[f]||0)+sign*step),f==='sets'?1:f==='rest'?0:1,f==='sets'?8:f==='rest'?300:60);
       if(cfg.repHi<cfg.repLo) cfg.repHi=cfg.repLo;
-      S.levels[exId]=Object.assign({},S.levels[exId]||{lv:st.lv});
+      S.levels[exId]=Object.assign({},S.levels[exId]||{});
       S.levels[exId].custom=cfg;
       S.levels[exId].customPreset='';
       save(); openLevel(exId); render();
@@ -2286,21 +2588,9 @@ document.addEventListener('click',ev=>{
     }
     case 'lv-clear-custom': {
       const exId=el.dataset.ex;
-      setLv(exId,lvState(exId).lv);
+      clearCustom(exId);
       openLevel(exId); render();
-      break;
-    }
-    case 'lv-movement': {
-      const exId=el.dataset.ex,to=el.dataset.to;
-      const ladder=[...new Set([exId,...ladderFor(exId)])].filter(x=>EX[x]||ST[x]);
-      const ix=ladder.indexOf(to);
-      if(ix<0) break;
-      const lv=ladder.length===1?lvState(exId).lv:Math.round(1+ix*(LV_MAX-1)/(ladder.length-1));
-      setLv(exId,lv);
-      /* For one-ladder cases, set a stage equivalent that lands on the selected movement. */
-      if(ladder.length>1) S.levels[exId].lv=clamp(Math.round(1+ix*(LV_MAX-1)/(ladder.length-1)),1,LV_MAX);
-      save(); openLevel(exId); render();
-      toast('Movement set to '+(EX[to]||ST[to]).name+' · Stage '+lvState(exId).lv);
+      toast('Back on Level '+levelOf()+'.');
       break;
     }
     case 'open-ex': openExercise(el.dataset.ex); break;
@@ -2426,17 +2716,15 @@ document.addEventListener('click',ev=>{
       const raw=rawBlockFor(sess.dayId,from);
       if(!raw) break;
       if(from!==baseEx){ raw.ex=baseEx; }
-      const st=lvState(baseEx);
       raw.ex=to;
       if(sess.entries[from]&&from!==to){
         const saved=sess.entries[from];
         delete sess.entries[from];
         sess.entries[to]=saved;
       }
-      S.levels[to]={lv:st.lv,custom:null,customPreset:''};
       if(baseEx!==to) delete S.levels[baseEx];
       sess.autoSwaps=sess.autoSwaps||[]; sess.autoSwaps.push({from:baseEx,to});
-      closeSheet(); save(); render(); toast('Swapped to '+(EX[to]||ST[to]).name+' · Stage '+lvState(to).lv);
+      closeSheet(); save(); render(); toast('Swapped to '+(EX[to]||ST[to]).name+'.');
       break;
     }
     case 'pause': {
@@ -2453,8 +2741,18 @@ document.addEventListener('click',ev=>{
     }
     case 'finish': {
       const key=el.dataset.key||k, s=S.sessions[key]; if(!s) break;
-      s.endedAt=Date.now();
-      save(); render(); openSummary(key); toast('Saved.');
+      openEffort(key);
+      break;
+    }
+    case 'finish-rate': {
+      const key=el.dataset.key, s=S.sessions[key]; if(!s) break;
+      if(!s.endedAt) s.endedAt=Date.now();
+      s.effort=el.dataset.r||'ok';
+      const res=awardSession(s,s.effort);
+      save(); closeSheet(); render(); openSummary(key);
+      if(res.top) toast('Top level. The work stays.');
+      else if(res.leveled) toast('Level '+res.level+' reached. Sessions step up from here.');
+      else toast('Saved. '+fmtXp(res.pts)+' toward Level '+(res.level+1)+'.');
       break;
     }
     case 'store-device': {
@@ -2692,8 +2990,7 @@ function paintLibFull(){
   }
   if(chips){
     chips.querySelectorAll('.chip').forEach(c=>{
-      if(c.dataset.act==='lib-near') c.setAttribute('aria-pressed',String(LIB.near));
-      else c.setAttribute('aria-pressed',String((c.dataset.m||'')===LIB.muscle&&!LIB.near));
+      c.setAttribute('aria-pressed',String((c.dataset.m||'')===LIB.muscle));
     });
   }
   if(LIB.tab==='learn'){
@@ -2914,60 +3211,88 @@ document.addEventListener('keyup',ev=>{
 
 /* ---------------- app tour ---------------- */
 const TOUR_STEPS=[
-  {r:'today', sel:'.weekbar', t:'Your week', d:'Five days: three lifting days and two easier ones. Tap any day to jump to it, or open one you have finished.'},
-  {r:'today', sel:'.station', t:'Today', d:'The session for the day. Start opens the logger that stays at the bottom of the screen.'},
-  {r:'today', sel:'#view .panel.sect', t:'The movements', d:'Tap a row for its video and notes. The × removes it from today. The stage tag sets how hard it runs.'},
-  {r:'today', sel:'#tabbar', t:'The four tabs', d:'Today holds the session. Library has every lift and stretch. Progress keeps the numbers. You holds setup.'},
+  {r:'today', sel:'.weekbar', t:'Your week', d:'Seven days with the sessions you picked. Tap a scheduled day to open it; a finished day opens its summary.'},
+  {r:'today', sel:'.station', t:'Today', d:'The session for today with its time and your Level. Start opens the logger that stays at the bottom of the screen.'},
+  {r:'today', sel:['#view .panel.sect','.station'], t:'The movements', d:'Tap a row for its video and notes. The × takes it off today. Sets and reps follow your Level.'},
+  {r:'today', sel:'#tabbar', t:'The four tabs', d:'Today holds the session. Library has every lift and stretch. Progress keeps the numbers. You holds your plan and setup.'},
   {r:'library', sel:'.libbar', t:'Library', d:'Lifts, stretches and short reads. Search by name or filter by muscle.'},
-  {r:'library', sel:'.libgrid', t:'Exercise cards', d:'The badge shows your stage for that lift. Open one for videos, steps, cues and mistakes.'},
-  {r:'progress', sel:'.kpis', t:'Progress', d:'Sessions, sets, time and best lifts. Swipe a history row left to delete it.'},
-  {r:'you', sel:'#view .panel.sect', t:'You', d:'Units, equipment, colors, storage and this tour. Everything is here whenever you need it.'}
+  {r:'library', sel:'.libcard', t:'Exercise cards', d:'Open one for videos, steps, cues and mistakes. The work for each comes from your Level.'},
+  {r:'progress', sel:'.kpis', t:'Progress', d:'Sessions, sets, time and best lifts. Swipe a history row left to delete it. Swipe a best set and hold to delete it.'},
+  {r:'you', sel:['#view .panel.sect','#view .station'], t:'You', d:'Your plan, schedule, level, equipment, colors, storage and this tour.'}
 ];
-let tourIdx=0, tourEl=null;
+let tourIdx=0, tourEl=null, tourT1=null, tourT2=null, tourT3=null, tourRaf=0;
+function tourTarget(st){
+  const sels=Array.isArray(st.sel)?st.sel:[st.sel];
+  for(const sel of sels){ const el=document.querySelector(sel); if(el) return el; }
+  return null;
+}
+function clearTourTimers(){
+  if(tourT1){ clearTimeout(tourT1); tourT1=null; }
+  if(tourT2){ clearTimeout(tourT2); tourT2=null; }
+  if(tourT3){ clearTimeout(tourT3); tourT3=null; }
+  if(tourRaf){ cancelAnimationFrame(tourRaf); tourRaf=0; }
+}
 function startTour(){
-  tourIdx=0; LIB.tab='lift'; LIB.q=''; LIB.muscle=''; LIB.near=false;
-  if(!tourEl){ tourEl=document.createElement('div'); tourEl.id='tour'; tourEl.className='tour'; document.body.appendChild(tourEl); }
+  if(tourEl||QS) return;
+  tourIdx=0; LIB.tab='lift'; LIB.q=''; LIB.muscle='';
+  clearTourTimers();
+  tourEl=document.createElement('div'); tourEl.id='tour'; tourEl.className='tour'; document.body.appendChild(tourEl);
   document.documentElement.classList.add('touring');
   showTourStep(0);
 }
 function endTour(){
+  clearTourTimers();
   if(tourEl){ tourEl.remove(); tourEl=null; }
   document.documentElement.classList.remove('touring');
   S.profile.tourDone=true; save();
   render();
 }
+function scrollForTour(el){
+  if(!el||!el.getBoundingClientRect) return;
+  try{ if(getComputedStyle(el).position==='fixed') return; }catch(e){}
+  const r=el.getBoundingClientRect(), vh=window.innerHeight;
+  if(r.top>=16&&r.bottom<=vh-16) return;
+  const y=Math.max(0, window.scrollY + r.top - Math.max(24,(vh-r.height)/2 - 40));
+  window.scrollTo(0,y);
+}
 function showTourStep(i){
   if(!TOUR_STEPS[i]){ endTour(); return; }
-  tourIdx=i;
+  tourIdx=i; clearTourTimers();
   const st=TOUR_STEPS[i];
   if(route()!==st.r){ location.hash='#/'+st.r; }
+  closeSheet();
   render();
-  const target=document.querySelector(st.sel);
+  const target=tourTarget(st);
   if(!target){ if(i+1<TOUR_STEPS.length) showTourStep(i+1); else endTour(); return; }
-  try{ target.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){ target.scrollIntoView(); }
-  setTimeout(()=>{ const t=document.querySelector(st.sel); if(t) paintTour(st,t); },280);
-  setTimeout(()=>{ const t=document.querySelector(st.sel); if(t) paintTour(st,t); },560);
+  scrollForTour(target);
+  const paint=()=>{ if(tourIdx!==i||!tourEl) return; const t=tourTarget(st); if(t) paintTour(st,t,i); };
+  paint();
+  tourT1=setTimeout(paint,70);
+  tourT2=setTimeout(paint,280);
+  tourT3=setTimeout(paint,640);
 }
-function paintTour(st,target){
+function paintTour(st,target,idx){
   if(!tourEl) return;
+  if(idx==null) idx=tourIdx;
   const r=target.getBoundingClientRect();
   const pad=6, vw=window.innerWidth, vh=window.innerHeight;
   const hole={l:Math.max(8,r.left-pad),t:Math.max(8,r.top-pad),w:Math.min(vw-16,Math.max(40,r.width+pad*2)),h:Math.min(vh-16,Math.max(40,r.height+pad*2))};
   if(hole.t+hole.h>vh-8) hole.h=Math.max(40,vh-8-hole.t);
+  if(hole.t<8) hole.t=8;
   const cardW=Math.min(340,vw-24);
-  const estH=172;
+  const estH=190;
   let top=hole.t+hole.h+14;
   if(top+estH>vh-12) top=Math.max(12,hole.t-estH-14);
-  const left=Math.min(vw-cardW-12,Math.max(12,r.left));
+  const left=Math.min(vw-cardW-12,Math.max(12,Math.min(r.left,hole.l)));
   tourEl.innerHTML=`<div class="tour-hole" style="left:${hole.l}px;top:${hole.t}px;width:${hole.w}px;height:${hole.h}px"></div>
     <div class="tour-card" style="left:${left}px;top:${top}px;width:${cardW}px" role="dialog" aria-label="App tour">
-      <div class="tour-step">${tourIdx+1} / ${TOUR_STEPS.length}</div>
+      <div class="tour-step">${idx+1} / ${TOUR_STEPS.length}</div>
       <b class="tour-title">${esc(st.t)}</b>
       <p class="tour-text">${esc(st.d)}</p>
       <div class="tour-actions">
-        ${tourIdx>0?`<button class="btn btn--sm btn--ghost" data-tour="back">Back</button>`:''}
+        ${idx>0?`<button class="btn btn--sm btn--ghost" data-tour="back">Back</button>`:''}
         <button class="btn btn--sm btn--ghost" data-tour="skip">Skip</button>
-        <button class="btn btn--sm btn--primary" data-tour="next">${tourIdx===TOUR_STEPS.length-1?'Done':'Next'}</button>
+        <button class="btn btn--sm btn--primary" data-tour="next">${idx===TOUR_STEPS.length-1?'Done':'Next'}</button>
       </div>
     </div>`;
 }
@@ -2978,6 +3303,10 @@ document.addEventListener('click',ev=>{
   else if(a==='back') showTourStep(Math.max(0,tourIdx-1));
   else endTour();
 });
+window.addEventListener('scroll',()=>{
+  if(!tourEl||tourRaf) return;
+  tourRaf=requestAnimationFrame(()=>{ tourRaf=0; const st=TOUR_STEPS[tourIdx]; if(!st) return; const t=tourTarget(st); if(t) paintTour(st,t,tourIdx); });
+},{passive:true});
 document.addEventListener('toggle',ev=>{
   const id=ev.target&&ev.target.id;
   if(id==='equipDetails') EQUIP_OPEN=!!ev.target.open;
@@ -2998,7 +3327,8 @@ hydrateStore();
 render();
 maybeDesktopGate();
 resumeTimer();
-window.addEventListener('resize',()=>{ measureChrome(); if(tourEl&&TOUR_STEPS[tourIdx]){ const t=document.querySelector(TOUR_STEPS[tourIdx].sel); if(t) paintTour(TOUR_STEPS[tourIdx],t); } });
+if(S.profile.onboarded&&!S.profile.tourDone){ setTimeout(()=>{ if(!QS&&!tourEl) startTour(); },900); }
+window.addEventListener('resize',()=>{ measureChrome(); if(tourEl){ const st=TOUR_STEPS[tourIdx]; const t=st&&tourTarget(st); if(t) paintTour(st,t,tourIdx); } });
 </script>
 
 
