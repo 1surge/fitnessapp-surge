@@ -434,6 +434,54 @@ body.hasdock.dockmini #restPill{bottom:calc(var(--tabh) + var(--safe-b) + 150px)
   body{background:#fff;color:#000}
   #view{max-width:none;padding:0}
 }
+
+/* ---------- top slot (replaces the old 3D lane) ---------- */
+.weekclock{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.topslot{position:relative;display:flex;flex-direction:column;justify-content:flex-end;margin:12px var(--pad) 0;width:calc(100% - var(--pad)*2);min-height:104px;padding:14px;border:1px solid var(--line2);border-radius:var(--r);background:var(--floor);overflow:hidden;text-align:left}
+button.topslot{align-items:flex-start}
+.topslot--ghost{border-style:dashed;background:transparent;min-height:0;padding:11px 14px;gap:3px}
+.topslot--ghost:active{background:var(--floor)}
+.topslot--photo{height:190px;padding:0;align-items:stretch}
+.topslot--photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.topslot--photo::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 50%,rgba(0,0,0,.55) 100%)}
+.topslot-edit{position:absolute;top:8px;right:8px;z-index:3;background:color-mix(in srgb,var(--ink) 78%,transparent);color:var(--chalk);border:1px solid var(--line2);font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:9px 11px;border-radius:2px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.topslot-big{font-family:var(--disp);font-weight:800;font-size:clamp(22px,6.6vw,34px);line-height:1;text-transform:uppercase;margin-top:8px;overflow-wrap:anywhere;padding-right:56px}
+.topslot-num{font-family:var(--disp);font-weight:900;font-size:64px;line-height:.82;margin-top:6px}
+.topslot-num span{font-family:var(--ui);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-left:8px}
+.topslot-num+div{margin-top:6px}
+.top-spotify{width:100%;border:0;border-radius:8px;margin-top:10px;display:block}
+.topfield{display:block;width:100%;background:var(--floor);border:1px solid var(--line2);border-radius:var(--r);color:var(--chalk);font-family:var(--ui);font-size:16px;padding:12px;margin-top:8px}
+textarea.topfield{resize:vertical;min-height:76px}
+.topfield::placeholder{color:var(--muted)}
+
+/* ---------- rest timer done prompt ---------- */
+.restdone{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + var(--safe-b) + 16px);z-index:46;display:flex;align-items:center;gap:10px;background:var(--signal);color:var(--signal-ink);padding:10px 10px 10px 14px;border-radius:2px;max-width:calc(100vw - 20px);box-shadow:0 12px 34px -14px #000;animation:rdin .3s var(--ease) both}
+@keyframes rdin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+.restdone .rd-dot{width:8px;height:8px;border-radius:50%;background:var(--signal-ink);flex:0 0 auto;animation:blip 1s infinite}
+.restdone .rd-txt{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.restdone .rd-txt b{font-size:13.5px;font-weight:800;letter-spacing:.02em}
+.restdone .rd-sub{font-size:11.5px;font-weight:700;opacity:.82}
+.restdone .rd-x{flex:0 0 auto;min-width:44px;min-height:36px;padding:0 12px;background:var(--signal-ink);color:var(--signal);font-weight:800;font-size:11px;letter-spacing:.1em;text-transform:uppercase;border-radius:2px;text-align:center}
+body.hasdock .restdone{bottom:calc(var(--tabh) + var(--safe-b) + 226px)}
+body.hasdock.dockmini .restdone{bottom:calc(var(--tabh) + var(--safe-b) + 160px)}
+
+/* ---------- swipe rows (history delete) ---------- */
+.swipe-row{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.swipe-row .listrow{border-bottom:0}
+.swipe-row .swipe-del{position:absolute;right:0;top:0;bottom:0;width:96px;display:grid;place-items:center;background:var(--signal);color:var(--signal-ink);font-weight:800;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.swipe-row .swiper{position:relative;z-index:1;background:var(--ink);touch-action:pan-y;transition:transform .22s var(--ease);will-change:transform}
+.swipe-row.open .swiper{transform:translateX(-96px)}
+
+/* ---------- keep rows from clipping their buttons ---------- */
+.listrow>div{min-width:0}
+.listrow>.btn,.listrow>label.btn{flex:0 0 auto;white-space:nowrap}
+.listrow--tight{padding:10px 0}
+
+/* ---------- desktop gate ---------- */
+.deskgate{position:fixed;inset:0;z-index:500;background:var(--ink);display:flex;align-items:center;justify-content:center;padding:28px}
+.deskgate-in{max-width:420px;display:flex;flex-direction:column;gap:14px}
+.deskgate-in h1{font-size:clamp(38px,6vw,58px);line-height:.94;margin:6px 0 0}
+.deskgate-in .btn{align-self:flex-start;padding:0 18px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -468,7 +516,13 @@ const GROUPS = ['Chest','Back','Shoulders','Biceps','Triceps','Forearms','Quads'
 
 const KEY='surge.v1', OLD_KEY='forge.v1';
 const THEME_KEY='surge.theme', OLD_THEME='forge.theme';
-const EQUIP_LIST=[['dumbbell','Dumbbells'],['barbell','Barbells'],['bench','Benches'],['rack','Squat Racks'],['cable','Cable Stations'],['machine','Machines'],['band','Bands'],['kettlebell','Kettlebells']];
+const EQUIP_GROUPS=[
+  {title:'Free weights',items:[['dumbbell','Dumbbells'],['barbell','Barbells'],['ez-bar','EZ bar'],['bench','Benches'],['rack','Squat rack'],['kettlebell','Kettlebells'],['band','Bands'],['plates','Weight plates']]},
+  {title:'Machines',items:[['leg-press','Leg press'],['hack-squat','Hack squat'],['leg-ext','Leg extension'],['leg-curl','Leg curl'],['calf-machine','Calf raise machine'],['chest-press','Chest press machine'],['pec-deck','Pec deck'],['shoulder-machine','Shoulder press machine'],['preacher','Preacher bench'],['hip-machine','Hip abduction / adduction']]},
+  {title:'Cables, cardio & floor',items:[['cable','Cable station'],['pullup','Pull-up / dip bars'],['plyo','Box / step'],['treadmill','Treadmill'],['rower','Rowing machine'],['assault-bike','Assault bike'],['sled','Sled + turf'],['ropes','Battle ropes'],['ab-wheel','Ab wheel'],['t-bar','T-bar row / landmine']]}
+];
+const EQUIP_LIST=EQUIP_GROUPS.flatMap(g=>g.items);
+const MACHINE_KEYS=['leg-press','hack-squat','leg-ext','leg-curl','calf-machine','chest-press','pec-deck','shoulder-machine','preacher','hip-machine'];
 
 /* ---------------- utils ---------------- */
 const pad2=n=>String(n).padStart(2,'0');
@@ -492,24 +546,46 @@ function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){}
 
 /* ---------------- equipment ---------------- */
 function blankEquip(){ const o={}; EQUIP_LIST.forEach(([k])=>o[k]=true); return o; }
+const EQUIP_RULES=[
+  ['dumbbell',/dumbbell|light dumbbell|dumbbells|\bdb\b/],
+  ['barbell',/barbell|trap bar/],
+  ['ez-bar',/\bez bar\b/],
+  ['bench',/\bbench\b/],
+  ['rack',/rack|cage|smith/],
+  ['kettlebell',/kettlebell/],
+  ['band',/\bband\b|tube/],
+  ['plates',/weight plate|plates/],
+  ['leg-press',/leg press/],
+  ['hack-squat',/hack squat/],
+  ['leg-ext',/leg extension/],
+  ['leg-curl',/leg curl/],
+  ['calf-machine',/calf raise machine/],
+  ['chest-press',/chest press machine/],
+  ['pec-deck',/pec deck/],
+  ['shoulder-machine',/shoulder press machine/],
+  ['preacher',/preacher/],
+  ['hip-machine',/hip abduction machine|hip adduction machine/],
+  ['cable',/cable machine|pulley|lat pull/],
+  ['treadmill',/treadmill/],
+  ['rower',/rowing machine/],
+  ['assault-bike',/assault|air bike/],
+  ['sled',/sled/],
+  ['ropes',/battle ropes/],
+  ['pullup',/pull-up bar|dip station|parallel bars/],
+  ['plyo',/\bbox\b|\bstep\b|plyo/],
+  ['ab-wheel',/ab wheel/],
+  ['t-bar',/t-bar row|landmine/]
+];
 function exNeeds(exId){
   const e=EX[exId]||ST[exId]; if(!e) return [];
-  const t=(e.equipment||'').toLowerCase(), out=[];
-  if(/dumbbell|db\b/.test(t)) out.push('dumbbell');
-  if(/barbell|olympic/.test(t)) out.push('barbell');
-  if(/bench/.test(t)) out.push('bench');
-  if(/rack|cage|squat stand/.test(t)) out.push('rack');
-  if(/cable|pulley|lat pull/.test(t)) out.push('cable');
-  if(/machine|smith|leg press|pec deck|hack/.test(t)) out.push('machine');
-  if(/band|tube/.test(t)) out.push('band');
-  if(/kettlebell/.test(t)) out.push('kettlebell');
-  return out;
+  const t=(e.equipment||'').toLowerCase();
+  return EQUIP_RULES.filter(([k,r])=>r.test(t)).map(([k])=>k);
 }
 const isBlocked=id=>exNeeds(id).some(t=>S.equipment[t]===false);
 
 /* ---------------- state ---------------- */
 function blank(){
-  return {v:3,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{}};
+  return {v:3,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},top:{type:'none',text:'',title:'',date:'',photo:'',music:''}};
 }
 let S=null;
 /* storage choice: 'device' or 'folder'. Folder handle lives in memory + IndexedDB. */
@@ -529,6 +605,9 @@ function normalize(o){
   o.sessions=o.sessions&&typeof o.sessions==='object'?o.sessions:{};
   o.levels=o.levels&&typeof o.levels==='object'?o.levels:{};
   o.levelPresets=o.levelPresets&&typeof o.levelPresets==='object'?o.levelPresets:{};
+  o.top=Object.assign(b.top,o.top||{});
+  /* old broad Machine toggle carried over: switch the split machine toggles off too */
+  if(o.equipment&&o.equipment.machine===false){ MACHINE_KEYS.forEach(k=>{ if(o.equipment[k]===undefined) o.equipment[k]=false; }); }
   if(!o.v) o.v=3;
   return o;
 }
@@ -567,7 +646,6 @@ function setTheme(tv){
   try{ localStorage.setItem(THEME_KEY,tv); }catch(e){}
   const m=document.querySelector('meta[name="theme-color"]');
   if(m) m.content=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||m.content;
-  Lane.retint();
 }
 
 /* ---------------- Levels: per-exercise difficulty that is remembered ----------------
@@ -851,295 +929,6 @@ function suggest(exId,dayKey){
   return {last:top,lastKey:last.date,today,next:today!=null?today+inc:null,lo,hi,inc,first:false,cond:!!(b&&b.cond),lvl:st.lv,custom:!!st.custom,presetName:st.customPreset||''};
 }
 
-/* =====================================================================
-   THE LANE — a fogged track you move down. Nothing here is a gym layout.
-   ===================================================================== */
-const Lane=(function(){
-  let THREE_=null, renderer=null, scene=null, cam=null, root=null;
-  let canvas=null, host=null, ro=null, io=null, raf=0, running=false, built=false;
-  let gates=[], streaks=[], travel=0, travelT=0, kick=0, sway=0, swayT=0;
-  let gateCount=0, activeGate=0, reduced=false, dragging=false, dragX=0, dragStart=0, firstSync=true;
-  let surfCanvas=null, surfTex=null, markCanvas=null, markTex=null, paintSig='';
-  const SPACING=13;
-  let col={};
-
-  function cssv(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#000'; }
-
-  function retint(){
-    if(!built||!THREE_) return;
-    col={bg:cssv('--ink'),floor:cssv('--floor'),line:cssv('--line2'),chalk:cssv('--chalk'),sig:cssv('--signal'),muted:cssv('--muted'),track:cssv('--track')||'#15151B',trackline:cssv('--trackline')||'#3A3A47'};
-    if(scene) scene.fog=new THREE_.FogExp2(col.bg,0.05);
-    if(renderer) renderer.setClearColor(col.bg,1);
-    if(root){
-      root.children.forEach(c=>{ if(c.userData.role==='outer') c.material.color.set(col.bg); });
-    }
-    const sig=[col.bg,col.track,col.trackline].join('|');
-    if(sig!==paintSig){ paintSig=sig; paintSurface(); paintMarks(); }
-    gates.forEach((g,i)=>{
-      const on=i===activeGate;
-      const c=g.userData;
-      c.posts.forEach(p=>p.material.color.set(on?col.sig:col.line));
-      c.beam.material.color.set(on?col.sig:col.line);
-      c.stripe.material.color.set(on?col.sig:col.floor);
-      c.stripe.material.opacity=on?0.55:0;
-      if(c.veil) c.veil.material.color.set(on?col.sig:col.chalk);
-      if(c.veil) c.veil.material.opacity=on?0.05:0.012;
-    });
-    draw();
-  }
-
-  /* the surface: a strip of floor that melts into the fog. no asset, no gym. */
-  function paintSurface(){
-    if(!surfCanvas) surfCanvas=document.createElement('canvas');
-    const W=32,H=512;
-    surfCanvas.width=W; surfCanvas.height=H;
-    const g=surfCanvas.getContext('2d');
-    // canvas top row lands at the far end of the plane, so the distance fades out
-    const grd=g.createLinearGradient(0,0,0,H);
-    grd.addColorStop(0,col.bg);
-    grd.addColorStop(0.3,col.track);
-    grd.addColorStop(1,col.track);
-    g.fillStyle=grd; g.fillRect(0,0,W,H);
-    // edges fall away, so the floor reads as a strip underfoot, not a rectangle
-    const side=g.createLinearGradient(0,0,W,0);
-    side.addColorStop(0,'rgba(0,0,0,.62)');
-    side.addColorStop(.42,'rgba(0,0,0,0)');
-    side.addColorStop(.58,'rgba(0,0,0,0)');
-    side.addColorStop(1,'rgba(0,0,0,.62)');
-    g.fillStyle=side; g.fillRect(0,0,W,H);
-    if(surfTex){ surfTex.needsUpdate=true; }
-    else if(THREE_){
-      surfTex=new THREE_.CanvasTexture(surfCanvas);
-      surfTex.wrapS=surfTex.wrapT=THREE_.ClampToEdgeWrapping;
-    }
-  }
-
-  /* the paint on the floor: side lines, centre dashes, panel seams. scrolls. */
-  function paintMarks(){
-    if(!markCanvas) markCanvas=document.createElement('canvas');
-    const W=256,H=512;
-    markCanvas.width=W; markCanvas.height=H;
-    const g=markCanvas.getContext('2d');
-    g.clearRect(0,0,W,H);
-    const px=x=>((x/12)+0.5)*W;
-    g.fillStyle=col.trackline;
-    g.fillRect(px(-2.45)-1.4,0,2.8,H);
-    g.fillRect(px(2.45)-1.4,0,2.8,H);
-    g.globalAlpha=.9;
-    for(let y=6;y<H;y+=76){ g.fillRect(px(0)-1.7,y,3.4,46); }
-    g.globalAlpha=.07;
-    for(let y=0;y<H;y+=128){ g.fillRect(px(-2.45),y,px(2.45)-px(-2.45),1.5); }
-    g.globalAlpha=1;
-    if(markTex){ markTex.needsUpdate=true; }
-    else if(THREE_){
-      markTex=new THREE_.CanvasTexture(markCanvas);
-      markTex.wrapS=markTex.wrapT=THREE_.RepeatWrapping;
-      markTex.repeat.set(1,26);
-      markTex.anisotropy=Math.min(8,renderer?renderer.capabilities.getMaxAnisotropy():4);
-    }
-  }
-
-  function build(){
-    built=true;
-    scene=new THREE_.Scene();
-    col={bg:cssv('--ink'),floor:cssv('--floor'),line:cssv('--line2'),chalk:cssv('--chalk'),sig:cssv('--signal'),muted:cssv('--muted'),track:cssv('--track')||'#15151B',trackline:cssv('--trackline')||'#3A3A47'};
-    scene.fog=new THREE_.FogExp2(col.bg,0.05);
-    cam=new THREE_.PerspectiveCamera(50,1,0.1,220);
-    cam.position.set(0,1.52,7.8);
-    cam.lookAt(0,-2.98,-9);  // tipped down: the floor fills the frame, not the void
-    root=new THREE_.Group(); scene.add(root);
-
-    const outer=new THREE_.Mesh(new THREE_.PlaneGeometry(160,300),new THREE_.MeshBasicMaterial({color:col.bg}));
-    outer.rotation.x=-Math.PI/2; outer.position.set(0,-0.03,-90); outer.userData.role='outer'; root.add(outer);
-
-    paintSurface(); paintMarks();
-    const surface=new THREE_.Mesh(new THREE_.PlaneGeometry(12,260),new THREE_.MeshBasicMaterial({map:surfTex}));
-    surface.rotation.x=-Math.PI/2; surface.position.set(0,0,-80); surface.userData.role='surface'; root.add(surface);
-    const ground=new THREE_.Mesh(new THREE_.PlaneGeometry(12,260),new THREE_.MeshBasicMaterial({map:markTex,transparent:true,depthWrite:false}));
-    ground.rotation.x=-Math.PI/2; ground.position.set(0,0.004,-80); ground.renderOrder=1; ground.userData.role='marks'; root.add(ground);
-
-    const postGeo=new THREE_.BoxGeometry(0.085,2.9,0.085);
-    const beamGeo=new THREE_.BoxGeometry(4.9,0.07,0.07);
-    const stripeGeo=new THREE_.BoxGeometry(4.6,0.01,0.62);
-    for(let i=0;i<10;i++){
-      const g=new THREE_.Group();
-      const posts=[-2.45,2.45].map(x=>{
-        const p=new THREE_.Mesh(postGeo,new THREE_.MeshBasicMaterial({color:col.line}));
-        p.position.set(x,1.45,0); g.add(p); return p;
-      });
-      const beam=new THREE_.Mesh(beamGeo,new THREE_.MeshBasicMaterial({color:col.line}));
-      beam.position.set(0,2.92,0); g.add(beam);
-      const stripe=new THREE_.Mesh(stripeGeo,new THREE_.MeshBasicMaterial({color:col.sig,transparent:true,opacity:0}));
-      stripe.position.set(0,0.02,0.1); g.add(stripe);
-      const veil=new THREE_.Mesh(new THREE_.PlaneGeometry(4.78,2.84),
-        new THREE_.MeshBasicMaterial({color:col.chalk,transparent:true,opacity:0.012,depthWrite:false,side:THREE_.DoubleSide}));
-      veil.position.set(0,1.44,0); g.add(veil);
-      g.position.z=-4; g.userData={posts,beam,stripe,veil}; g.visible=false;
-      root.add(g); gates.push(g);
-    }
-
-    const sGeo=new THREE_.BoxGeometry(0.022,0.022,2.6);
-    for(let i=0;i<14;i++){
-      const m=new THREE_.Mesh(sGeo,new THREE_.MeshBasicMaterial({color:col.chalk,transparent:true,opacity:0}));
-      m.position.set(0,0.4,0); m.visible=false; root.add(m);
-      streaks.push({m,life:0,sp:0});
-    }
-
-    retint();
-  }
-
-  function size(){
-    if(!renderer||!host) return;
-    const w=host.clientWidth||360, h=host.clientHeight||280;
-    renderer.setSize(w,h,false);
-    cam.aspect=w/h; cam.updateProjectionMatrix();
-    draw();
-  }
-
-  function placeGates(){
-    gates.forEach((g,i)=>{
-      const z=-4-i*SPACING+travel*SPACING;
-      g.position.z=z;
-      g.visible=i<gateCount && z<9;
-    });
-  }
-
-  function draw(){
-    if(!renderer||!scene||!cam) return;
-    renderer.render(scene,cam);
-  }
-
-  let lastT=0;
-  function tick(){
-    raf=0;
-    if(!running) return;
-    const now=performance.now();
-    const dt=Math.min(0.05,lastT?(now-lastT)/1000:0.0166);
-    lastT=now;
-
-    sway+=(swayT-sway)*(1-Math.exp(-4.5*dt));
-    cam.position.x=sway;
-    cam.rotation.y=-sway*0.045;
-
-    // the whole track slides toward you; the gates go with it, so advancing a
-    // station is a real rush forward rather than a change of camera aim.
-    travel+=(travelT-travel)*(1-Math.exp(-6.5*dt));
-    if(Math.abs(travelT-travel)<0.0015) travel=travelT;
-    kick*=Math.exp(-3.4*dt);
-    const fov=50+kick*16;
-    if(Math.abs(cam.fov-fov)>0.02){ cam.fov=fov; cam.updateProjectionMatrix(); }
-    if(markTex) markTex.offset.y=-travel*(SPACING/10);
-
-    placeGates();
-    gates.forEach((g,i)=>{
-      if(!g.visible||i!==activeGate) return;
-      const p=0.5+0.5*Math.sin(now*0.0026);
-      g.userData.stripe.material.opacity=0.28+0.3*p;
-    });
-    for(const s of streaks){
-      if(s.life<=0) continue;
-      s.life-=dt*1.9;
-      s.m.position.z+=s.sp*dt*60;
-      s.m.material.opacity=Math.max(0,s.life);
-      if(s.life<=0) s.m.visible=false;
-    }
-    draw();
-    raf=requestAnimationFrame(tick);
-  }
-
-  function start(){
-    if(reduced||!renderer||document.hidden) return;
-    if(!running){ running=true; lastT=0; if(!raf) raf=requestAnimationFrame(tick); }
-  }
-  function stop(){ running=false; if(raf){cancelAnimationFrame(raf);raf=0;} }
-
-  function surge(n){
-    if(!renderer) return;
-    buzz(12);
-    let left=n||99;
-    for(const s of streaks){
-      if(left<=0) break;
-      if(s.life>0) continue;
-      left--;
-      s.m.visible=true; s.m.position.set((Math.random()-.5)*4.2,0.35+Math.random()*1.4,-26-Math.random()*14);
-      s.sp=1.5+Math.random()*1.8; s.life=1; s.m.material.opacity=1;
-    }
-    if(reduced){ draw(); }
-  }
-
-  function sync(meta){
-    if(!built) return;
-    const nextActive=meta.active||0, nextCount=meta.count||0;
-    const advancing=!firstSync && nextActive!==activeGate;
-    gateCount=nextCount;
-    travelT=nextActive;
-    if(firstSync){ travel=nextActive; firstSync=false; }
-    else if(advancing && !reduced){ kick=1; surge(5); }
-    activeGate=nextActive;
-    if(reduced) travel=travelT;
-    placeGates();
-    gates.forEach((g,i)=>{
-      g.userData.stripe.material.opacity=i===activeGate?0.45:0;
-    });
-    retint();
-  }
-
-  function mount(canvasEl,hostEl,meta){
-    canvas=canvasEl; host=hostEl;
-    reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(!THREE_){ loadThree(); return; }
-    if(!renderer){
-      try{
-        renderer=new THREE_.WebGLRenderer({canvas:canvas,antialias:window.devicePixelRatio<2,alpha:false,powerPreference:'high-performance'});
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-      }catch(e){ canvas.style.display='none'; if(hostEl.firstChild) hostEl.classList.add('no3d'); return; }
-    }
-    if(!built) build();
-    size();
-    sync(meta||{count:0,active:0});
-    start();
-    if(ro) ro.disconnect();
-    if(window.ResizeObserver){ ro=new ResizeObserver(size); ro.observe(hostEl); }
-    watch(hostEl);
-    draw();
-  }
-
-  function unmount(){ stop(); if(ro){ro.disconnect();ro=null;} if(io){io.disconnect();io=null;} }
-  function watch(el){
-    if(io) io.disconnect();
-    if(!('IntersectionObserver' in window)||!el) return;
-    io=new IntersectionObserver(es=>{
-      const vis=es.some(e=>e.isIntersecting);
-      if(vis) start(); else stop();
-    },{threshold:0.02});
-    io.observe(el);
-  }
-
-  function loadThree(){
-    if(window.THREE){ THREE_=window.THREE; onThree(); return; }
-    if(Lane._p) { Lane._p.then(onThree); return; }
-    Lane._p=new Promise(res=>{
-      const s=document.createElement('script');
-      s.src='assets-v2/three.min.js';
-      s.onload=()=>res(true); s.onerror=()=>res(false);
-      document.head.appendChild(s);
-    });
-    Lane._p.then(ok=>{ if(ok&&window.THREE){ THREE_=window.THREE; onThree(); } });
-  }
-  function onThree(){
-    const c=document.getElementById('laneCanvas'), h=document.getElementById('lane');
-    if(c&&h) mount(c,h,Lane._last||{count:0,active:0});
-  }
-
-  return {
-    mount,unmount,sync,surge,retint,
-    setMeta(m){ Lane._last=m; },
-    isLive:()=>!!renderer,
-    dbg:()=>({cam:cam?{p:cam.position.toArray(),rot:[cam.rotation.x,cam.rotation.y,cam.rotation.z],fov:cam.fov,aspect:cam.aspect}:null,travel,travelT,kick,sway,gates:gates.map(g=>({z:+g.position.z.toFixed(2),v:g.visible}))}),
-    nudge(d){ swayT=clamp(swayT+d,-0.9,0.9); },
-    release(){ swayT=0; }
-  };
-})();
 </script>
 <script>
 /* =====================================================================
@@ -1196,34 +985,148 @@ function allDone(sess){
   });
 }
 
-/* ---------------- lane block ---------------- */
-function laneHTML(sess){
-  const d=sess?P[sess.dayId]:null;
-  const blocks=d?d.blocks:[];
+/* ---------------- top of Today: week rail + customizable slot ---------------- */
+function todayTopHTML(sess){
+  const live=sess&&sess.startedAt&&!sess.endedAt;
+  return `<div class="weekbar">${weekRailHTML()}${live?`<div class="weekclock"><span class="tiny muted">In session</span><span class="lane-clock" id="laneClock" data-live="${sess.pausedAt?0:1}">${fmtDur(elapsed(sess))}</span></div>`:''}</div>
+  ${topSlotHTML()}`;
+}
 
-  // The lane only spans the movements you can actually get to — a skipped
-  // station stays in the plan but leaves the track, so progress never stalls.
-  const live=[];
-  const resolved=sess?blocksForDay(sess.dayId):[];
-  if(sess) resolved.forEach((b,i)=>{ if(!(sess.entries[b.ex]&&sess.entries[b.ex].skipped)) live.push({b,i}); });
+/* ---------------- top slot: what sits above the session ---------------- */
+function spotifyEmbed(link){
+  const v=String(link||'').trim();
+  if(!v) return '';
+  const m=v.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/)||v.match(/spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)/);
+  if(!m) return '';
+  return {url:`https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0`,h:m[1]==='track'?80:152};
+}
+function streakDays(){
+  let n=0;
+  const d=new Date();
+  /* if today has no finished session yet, a streak can still run from yesterday */
+  if(!(S.sessions[dkey(d)]&&S.sessions[dkey(d)].endedAt)) d.setDate(d.getDate()-1);
+  for(;;){
+    const k=dkey(d), s=S.sessions[k];
+    if(s&&s.endedAt){ n++; d.setDate(d.getDate()-1); } else break;
+    if(n>999) break;
+  }
+  return n;
+}
+function weekTotals(){
+  let done=0,sets=0;
+  weekDays().forEach(w=>{
+    const s=S.sessions[w.k];
+    if(s&&s.endedAt){ done++; Object.values(s.entries||{}).forEach(e=>{ if(!e.skipped) sets+=(e.sets||[]).filter(x=>x.done).length; }); }
+  });
+  return {done,sets};
+}
+function topSlotHTML(){
+  const t=(S&&S.top)||{type:'none'};
+  const edit=`<button class="topslot-edit" data-act="top-open" aria-label="Change top section">${t.type==='none'?'Add':'Change'}</button>`;
+  const ghost=`<button class="topslot topslot--ghost" data-act="top-open"><span class="kicker">Top of Today</span><span class="tiny muted">Add a photo, note, countdown, streak or music</span></button>`;
 
-  const idx=sess?currentIdx(sess):-1;
-  const livePos=idx<0?live.length-1:live.findIndex(x=>x.i===idx);
-  const active=Math.max(0,Math.min(live.length-1,livePos));
-
-  Lane.setMeta({count:live.length,active});
-
-  return `<div class="weekbar">${weekRailHTML()}</div>
-  <section class="lane" id="lane" aria-label="Your position in this session" data-drag="1">
-    <canvas id="laneCanvas" role="img" aria-label="Session progress visualization"></canvas>
-    <div class="lane-fallback" aria-hidden="true"></div>
-    <div class="lane-hud">
-      <div class="lane-foot">
-        <div class="station-no">${d?esc(d.title):'Rest day'}<em> ${live.length?pad2(active+1):'—'}</em>/${pad2(live.length)}</div>
-        <div class="lane-clock" id="laneClock" data-live="${sess&&sess.startedAt&&!sess.endedAt&&!sess.pausedAt?1:0}">${sess&&sess.startedAt?fmtDur(elapsed(sess)):''}</div>
-      </div>
+  if(t.type==='photo'&&t.photo){
+    return `<section class="topslot topslot--photo" aria-label="Top photo"><img src="${t.photo}" alt="">${edit}</section>`;
+  }
+  if(t.type==='note'&&(t.text||'').trim()){
+    return `<section class="topslot topslot--note"><div class="kicker">Focus</div><p class="topslot-big">${esc(t.text)}</p>${edit}</section>`;
+  }
+  if(t.type==='countdown'&&t.date){
+    const days=daysBetween(todayKey(),t.date);
+    return `<section class="topslot topslot--count"><div class="kicker">${esc(t.title||'Countdown')}</div><div class="topslot-num">${Math.abs(days)}<span>${days>0?'days to go':days===0?'today':'days ago'}</span></div><div class="tiny muted" style="margin-top:4px">${esc(dayName(t.date))}</div>${edit}</section>`;
+  }
+  if(t.type==='streak'){
+    const n=streakDays(), wk=weekTotals();
+    return `<section class="topslot topslot--streak"><div class="kicker">Streak</div><div class="topslot-num">${n}<span>${n===1?'day in a row':'days in a row'}</span></div><div class="tiny muted" style="margin-top:6px">${wk.done} of 5 sessions this week · ${wk.sets} sets</div>${edit}</section>`;
+  }
+  if(t.type==='music'&&(t.music||'').trim()){
+    const em=spotifyEmbed(t.music);
+    if(em) return `<section class="topslot topslot--music"><div class="kicker">Music</div><iframe class="top-spotify" src="${em.url}" height="${em.h}" title="Spotify player" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>${edit}</section>`;
+    return `<section class="topslot topslot--note"><div class="kicker">Listening to</div><p class="topslot-big">${esc(t.music)}</p>${edit}</section>`;
+  }
+  return ghost;
+}
+function topSlotEditorHTML(){
+  const t=(S&&S.top)||{type:'none'};
+  const types=[['none','None'],['photo','Photo'],['note','Note'],['countdown','Countdown'],['streak','Streak'],['music','Music']];
+  return `<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Top of Today</div>
+      <h2 class="disp" style="font-size:34px;margin-top:4px">Top section</h2></div>
+    <button class="xbtn" data-act="top-done" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:10px">Pick what sits above your session. It stays on this device.</p>
+    <div class="chips" style="margin-top:12px">
+      ${types.map(([k,l])=>`<button class="chip" data-act="top-type" data-t="${k}" aria-pressed="${t.type===k}">${l}</button>`).join('')}
     </div>
-  </section>`;
+    ${t.type==='photo'?`<div class="panel" style="padding:14px;margin-top:14px">
+      <div class="kicker">Photo</div>
+      <p class="tiny muted" style="margin-top:6px">Any picture from your phone. It is shrunk and stored here on the device.</p>
+      <label class="btn btn--block" style="margin-top:12px;cursor:pointer">Choose photo<input type="file" accept="image/*" id="topPhoto" hidden></label>
+      ${t.photo?`<button class="btn btn--ghost btn--block" style="margin-top:8px" data-act="top-clear-photo">Remove photo</button>`:''}
+    </div>`:''}
+    ${t.type==='note'?`<div class="panel" style="padding:14px;margin-top:14px">
+      <div class="kicker">Your line</div>
+      <textarea id="topText" class="topfield" rows="3" maxlength="120" placeholder="What you want in your head before set one">${esc(t.text||'')}</textarea>
+      <p class="tiny muted" style="margin-top:8px">A reminder, a cue, a line you like. Two lines max reads best.</p>
+    </div>`:''}
+    ${t.type==='countdown'?`<div class="panel" style="padding:14px;margin-top:14px">
+      <div class="kicker">Countdown</div>
+      <input id="topTitle" class="topfield" type="text" maxlength="30" placeholder="What's the date? e.g. Meet, Vacation" value="${esc(t.title||'')}">
+      <input id="topDate" class="topfield" type="date" value="${esc(t.date||'')}">
+    </div>`:''}
+    ${t.type==='streak'?`<div class="panel" style="padding:14px;margin-top:14px">
+      <div class="kicker">Streak</div>
+      <p class="tiny muted" style="margin-top:6px">Counts finished sessions on back-to-back days, and shows sessions and sets this week. Nothing to set up.</p>
+    </div>`:''}
+    ${t.type==='music'?`<div class="panel" style="padding:14px;margin-top:14px">
+      <div class="kicker">Music</div>
+      <input id="topMusic" class="topfield" type="url" inputmode="url" placeholder="https://open.spotify.com/track/..." value="${esc(t.music||'')}">
+      <p class="tiny muted" style="margin-top:8px">Paste a Spotify track, album or playlist link and a player sits up top. iPhones do not let a web page read what the Spotify app is playing, so this is a player you choose — or type what you're listening to for a plain line.</p>
+    </div>`:''}
+    <button class="btn btn--primary btn--block" style="margin-top:16px" data-act="top-done">Done</button>
+    <div style="height:8px"></div>`;
+}
+function openTop(){ openSheet(topSlotEditorHTML()); }
+function readTopPhoto(file){
+  const fr=new FileReader();
+  fr.onload=()=>{
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const max=900, sc=Math.min(1,max/Math.max(img.width,img.height));
+        const w=Math.max(1,Math.round(img.width*sc)), h=Math.max(1,Math.round(img.height*sc));
+        const c=document.createElement('canvas'); c.width=w; c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        let out=c.toDataURL('image/jpeg',0.72);
+        if(out.length>700000){ const c2=document.createElement('canvas'); c2.width=Math.round(w*.8); c2.height=Math.round(h*.8); c2.getContext('2d').drawImage(img,0,0,c2.width,c2.height); out=c2.toDataURL('image/jpeg',0.58); }
+        S.top=Object.assign({type:'photo',text:'',title:'',date:'',photo:'',music:''},S.top||{},{type:'photo',photo:out});
+        save(); closeSheet(); render(); toast('Photo set.');
+      }catch(e){ toast('Could not use that photo.'); }
+    };
+    img.onerror=()=>toast('Could not read that photo.');
+    img.src=fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+/* ---------------- desktop gate: built for a phone ---------------- */
+function isDesktopView(){
+  try{
+    const w=Math.max(window.innerWidth||0,(window.screen&&screen.width)||0);
+    return (navigator.maxTouchPoints||0)===0&&w>=900;
+  }catch(e){ return false; }
+}
+function maybeDesktopGate(){
+  let ok=false;
+  try{ ok=localStorage.getItem('surge.desktop')==='ok'; }catch(e){}
+  if(ok||!isDesktopView()||document.getElementById('deskGate')) return;
+  const d=document.createElement('div');
+  d.id='deskGate'; d.className='deskgate';
+  d.innerHTML=`<div class="deskgate-in">
+    <div class="wordmark">SURGE<i>.</i></div>
+    <h1 class="disp">Intended for use on mobile.</h1>
+    <p class="small muted">SURGE is laid out for a phone screen. Open it on your phone for the way it is meant to look and work.</p>
+    <button class="btn" data-act="desk-continue">Continue on this computer</button>
+  </div>`;
+  document.body.appendChild(d);
 }
 
 /* the clock in the lane ticks without re-rendering the page */
@@ -1312,7 +1215,7 @@ function readyHTML(k){
   const d=P[dayId];
   const weekend=!dayForDate(k);
   return `<div class="fade">
-    ${laneHTML(null)}
+    ${todayTopHTML(null)}
     <div class="station">
       <div class="station-ghost">${weekend?'REST':pad2(DAY_ORDER.indexOf(dayId)+1)}</div>
       <div class="kicker">${weekend?'Rest day':'Today'} · ${esc(d.duration)}</div>
@@ -1352,7 +1255,7 @@ function activeHTML(k,sess){
 
   if(finished){
     return `<div class="fade">
-      ${laneHTML(sess)}
+      ${todayTopHTML(sess)}
       <div class="station">
         <div class="station-ghost">OK</div>
         <div class="kicker">Finished</div>
@@ -1367,7 +1270,7 @@ function activeHTML(k,sess){
   }
 
   return `<div class="fade">
-    ${laneHTML(sess)}
+    ${todayTopHTML(sess)}
     <div class="station station--live">
       <div class="station-ghost">${pad2(idx+1)}</div>
       <div class="kicker">Station ${pad2(idx+1)} of ${pad2(d.blocks.length)} · set ${Math.min(doneCount(sess,b.ex)+1,b.sets)} of ${b.sets}</div>
@@ -1432,7 +1335,7 @@ function draftFor(sess,exId){
 function doneHTML(k,sess){
   const tot=sessionTotals(sess);
   return `<div class="fade">
-    ${laneHTML(sess)}
+    ${todayTopHTML(sess)}
     <div class="station">
       <div class="station-ghost">✓</div>
       <div class="kicker">${esc(dayName(k))} · in the log</div>
@@ -1524,7 +1427,7 @@ function viewProgress(){
   keys.forEach(k=>{
     const s=S.sessions[k], d=P[s.dayId]; if(!d) return;
     mins+=Math.round(elapsed(s)/60000);
-    d.blocks.forEach(b=>{const e=s.entries[b.ex]; if(e&&!e.skipped) sets+=e.sets.filter(x=>x.done).length});
+    blocksForDay(s.dayId).forEach(b=>{const e=s.entries[b.ex]; if(e&&!e.skipped) sets+=e.sets.filter(x=>x.done).length});
   });
   const strength=keys.filter(k=>P[S.sessions[k].dayId]&&P[S.sessions[k].dayId].kind==='strength');
 
@@ -1579,12 +1482,15 @@ function viewProgress(){
       </div>`).join(''):`<div class="empty">No sets logged yet.</div>`}
     </div>
     <div class="panel sect">
-      <div class="head"><h2>History</h2></div>
+      <div class="head"><h2>History</h2><span class="tiny muted">swipe left to delete</span></div>
       ${keys.length?keys.slice().reverse().slice(0,20).map(k=>{
         const s=S.sessions[k], d=P[s.dayId];
-        return `<button class="listrow" data-act="summary" data-key="${k}">
-          <div><div class="nm">${esc(d?d.title:'Session')}</div><div class="sub">${esc(dayName(k))} · ${s.endedAt?fmtDur(elapsed(s)):'incomplete'}</div></div>
-          <span class="chev">›</span></button>`}).join(''):`<div class="empty">No history yet.</div>`}
+        return `<div class="swipe-row" data-swipe-row>
+          <button class="swipe-del" data-act="del-session" data-key="${k}" aria-label="Delete this session">Delete</button>
+          <button class="listrow swiper" data-act="summary" data-key="${k}">
+            <div><div class="nm">${esc(d?d.title:'Session')}</div><div class="sub">${esc(dayName(k))} · ${s.endedAt?fmtDur(elapsed(s)):'incomplete'}</div></div>
+            <span class="chev">›</span></button>
+        </div>`}).join(''):`<div class="empty">No history yet.</div>`}
     </div>
   </div>`;
 }
@@ -1610,15 +1516,18 @@ function viewYou(){
     </div>
     <div class="panel sect">
       <div class="head"><h2>Equipment</h2><span class="tiny muted">tap to toggle</span></div>
-      ${EQUIP_LIST.map(([k,label])=>`<div class="listrow">
-        <div class="nm">${label}</div>
-        <button class="toggle" role="switch" aria-checked="${S.equipment[k]!==false}" data-act="equip" data-k="${k}" aria-label="${label}"></button>
-      </div>`).join('')}
+      ${EQUIP_GROUPS.map(g=>`<div class="kicker" style="margin-top:16px;margin-bottom:2px">${esc(g.title)}</div>
+        ${g.items.map(([k,label])=>`<div class="listrow listrow--tight">
+          <div class="nm">${esc(label)}</div>
+          <button class="toggle" role="switch" aria-checked="${S.equipment[k]!==false}" data-act="equip" data-k="${k}" aria-label="${esc(label)}"></button>
+        </div>`).join('')}`).join('')}
     </div>
     <div class="panel sect">
       <div class="head"><h2>Display</h2></div>
       <div class="listrow"><div><div class="nm">Light mode</div><div class="sub">Light background, dark text.</div></div>
         <button class="toggle" role="switch" aria-checked="${!dark}" data-act="theme" aria-label="Light mode"></button></div>
+      <div class="listrow"><div><div class="nm">Top section</div><div class="sub">What sits above Today: photo, note, countdown, streak or music.</div></div>
+        <button class="btn btn--sm" data-act="top-open">Change</button></div>
     </div>
     <div class="panel sect">
       <div class="head"><h2>Where the log lives</h2><span class="tiny muted">${store.mode==='folder'?'your folder':'this device'}</span></div>
@@ -1650,8 +1559,19 @@ function viewYou(){
 
 /* ---------------- sheets ---------------- */
 let sheetPrevFocus=null;
+function stopVideos(root){
+  (root||document).querySelectorAll('.thumb-vid iframe').forEach(f=>{
+    const box=f.closest('.thumb-vid');
+    try{ f.src='about:blank'; }catch(e){}
+    if(box){
+      const id=box.dataset.vid||'';
+      box.innerHTML=`<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" decoding="async" draggable="false"><button class="play" data-act="play-vid" data-vid="${id}" aria-label="Play video"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>`;
+    }
+  });
+}
 function openSheet(html){
   sheetPrevFocus=document.activeElement;
+  stopVideos($('sheetBody'));
   $('sheetBody').innerHTML=html;
   const _t=$('sheetBody').querySelector('.sheet-hd h2');
   if(_t&&_t.textContent) $('sheet').setAttribute('aria-label',_t.textContent.trim().slice(0,80));
@@ -1664,6 +1584,7 @@ function openSheet(html){
 }
 function closeSheet(){
   if(!$('sheet')||!$('sheet').classList.contains('on')) return;
+  stopVideos($('sheetBody'));
   $('sheet').classList.remove('on');
   $('scrim').classList.remove('on');
   document.body.style.overflow='';
@@ -1735,7 +1656,10 @@ function openSwap(fromId){
 function openSummary(k){
   const s=S.sessions[k]; if(!s) return;
   const d=P[s.dayId]||{title:'Session',blocks:[]};
-  const rows=d.blocks.map(b=>{
+  const resolved=s.dayId?blocksForDay(s.dayId):[];
+  const usedIds=new Set(resolved.map(b=>b.ex));
+  const rowsList=[...resolved.map(b=>({ex:b.ex})),...Object.keys(s.entries||{}).filter(id=>!usedIds.has(id)).map(id=>({ex:id}))];
+  const rows=rowsList.map(b=>{
     const e=s.entries[b.ex];
     const sets=e?e.sets.filter(x=>x.done):[];
     if(!sets.length) return '';
@@ -1752,6 +1676,7 @@ function openSummary(k){
       <div class="kpi"><div class="v">${fmtDur(elapsed(s))}</div><div class="k">Time</div></div>
     </div>
     <div style="margin-top:18px">${rows||'<div class="empty">No sets logged.</div>'}</div>
+    <button class="btn btn--ghost btn--block" style="margin-top:20px;color:var(--signal)" data-act="del-session" data-key="${k}">Delete this session</button>
     <div style="height:10px"></div>`);
 }
 function openLearn(i){
@@ -1862,24 +1787,28 @@ function route(){
   const h=(location.hash||'#/today').replace(/^#\//,'').split('?')[0];
   return ROUTES.includes(h)?h:'today';
 }
+let lastRenderRoute=null;
 function render(){
   const r=route();
+  const keepScroll=(r===lastRenderRoute)&&lastRenderRoute!==null;
+  const y=keepScroll?window.scrollY:0;
+  stopVideos(document);
   const html = r==='library'?viewLibrary() : r==='progress'?viewProgress() : r==='you'?viewYou() : viewToday();
   $('view').innerHTML=html;
   document.querySelectorAll('.tabbar a').forEach(a=>{
     if(a.dataset.tab===r) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
   });
-  const canvas=$('laneCanvas');
-  if(canvas){ Lane.mount(canvas,$('lane'),Lane._last||{count:0,active:0}); }
-  else Lane.unmount();
   const q=$('libQ');
   if(q&&LIB.q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); }
   syncDock();
-  window.scrollTo({top:0,behavior:'instant'});
+  if(!keepScroll){ window.scrollTo(0,0); }
+  else { window.scrollTo(0,y); requestAnimationFrame(()=>{ try{ window.scrollTo(0,y); }catch(e){} }); }
+  lastRenderRoute=r;
 }
 
 /* ---------------- actions ---------------- */
 document.addEventListener('click',ev=>{
+  if(Date.now()<suppressClickUntil&&!ev.target.closest('.swipe-del')){ ev.preventDefault(); ev.stopPropagation(); return; }
   const el=ev.target.closest('[data-act]'); if(!el) return;
   const act=el.dataset.act;
   const k=todayKey();
@@ -1892,7 +1821,39 @@ document.addEventListener('click',ev=>{
     case 'theme': setTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); render(); break;
     case 'equip': {
       const key=el.dataset.k, on=S.equipment[key]!==false;
-      S.equipment[key]=!on; save(); render(); break;
+      S.equipment[key]=!on; save();
+      el.setAttribute('aria-checked',String(!on));
+      break;
+    }
+    case 'desk-continue': {
+      try{ localStorage.setItem('surge.desktop','ok'); }catch(e){}
+      const g=document.getElementById('deskGate'); if(g) g.remove();
+      break;
+    }
+    case 'top-open': { openTop(); break; }
+    case 'top-done': { closeSheet(); render(); break; }
+    case 'top-type': {
+      const ty=el.dataset.t;
+      S.top=Object.assign({type:'none',text:'',title:'',date:'',photo:'',music:''},S.top||{},{type:ty});
+      save(); openTop(); render();
+      break;
+    }
+    case 'top-clear-photo': {
+      if(S.top) S.top.photo='';
+      save(); openTop(); render();
+      break;
+    }
+    case 'rest-dismiss': {
+      const r=document.getElementById('restDone'); if(r) r.remove();
+      break;
+    }
+    case 'del-session': {
+      const key=el.dataset.key;
+      if(!key||!S.sessions[key]) break;
+      if(!confirm('Delete this session from your history?')) break;
+      delete S.sessions[key];
+      closeSheet(); save(); render(); toast('Session deleted.');
+      break;
     }
     case 'lib-tab': LIB.tab=el.dataset.t; paintLibFull(); break;
     case 'lib-muscle': LIB.muscle=el.dataset.m; paintLibFull(); break;
@@ -1974,6 +1935,7 @@ document.addEventListener('click',ev=>{
     case 'play-vid': {
       const box=el.closest('.thumb-vid'), id=el.dataset.vid;
       if(!box||!id) break;
+      stopVideos(document);
       box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="Exercise video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer;autoplay;encrypted-media;gyroscope;picture-in-picture" allowfullscreen></iframe>`;
       break;
     }
@@ -1984,7 +1946,6 @@ document.addEventListener('click',ev=>{
       s.dayId=dayId; s.startedAt=Date.now(); s.endedAt=null; s.pausedMs=0; s.pausedAt=null;
       autoSubstitute(s);
       save(); render();
-      Lane.sync({count:P[dayId].blocks.length,active:0}); Lane.surge();
       toast('Clock is running.');
       break;
     }
@@ -2029,7 +1990,6 @@ document.addEventListener('click',ev=>{
         save();
         const still=ent.sets.some(s=>!s.done);
         render();
-        if(!still){ Lane.surge(); }
         buzz(20);
         toast(w?`Set ${i+1} · ${Math.round(r)} min · ${w}`:`Set ${i+1} · ${Math.round(r)} min done`);
         break;
@@ -2044,7 +2004,6 @@ document.addEventListener('click',ev=>{
       save();
       const still=ent.sets.some(s=>!s.done);
       render();
-      if(!still){ Lane.surge(); }
       buzz(20);
       toast(wnum>0?`Set ${i+1} · ${wnum} ${S.profile.units} × ${Math.round(r)}`:`Set ${i+1} · ${Math.round(r)} reps`);
       break;
@@ -2175,6 +2134,11 @@ document.addEventListener('input',ev=>{
     save();
   }
   if(el.id==='libQ'){ LIB.q=el.value; paintLib(); }
+  if(S&&S.top){
+    if(el.id==='topText'){ S.top.text=el.value; save(); }
+    if(el.id==='topTitle'){ S.top.title=el.value; save(); }
+    if(el.id==='topMusic'){ S.top.music=el.value; save(); }
+  }
 });
 
 document.addEventListener('change',ev=>{
@@ -2190,6 +2154,8 @@ document.addEventListener('change',ev=>{
     };
     fr.readAsText(el.files[0]);
   }
+  if(el.id==='topDate'&&S&&S.top){ S.top.date=el.value; save(); render(); }
+  if(el.id==='topPhoto'&&el.files&&el.files[0]){ readTopPhoto(el.files[0]); }
 });
 
 /* ---------------- storage choice: device or your own cloud ---------------- */
@@ -2371,17 +2337,38 @@ document.addEventListener('focusin',ev=>{
   }
 });
 
-/* swiping: lane nudge, sheet dismiss, chips/grid fling */
-let laneDrag=null, sheetDrag=null;
+/* swiping: sheet dismiss, chips/grid fling, swipe rows (delete) */
+let sheetDrag=null, rowDrag=null, suppressClickUntil=0;
+function closeOpenRows(except){
+  document.querySelectorAll('.swipe-row.open').forEach(r=>{ if(r!==except) r.classList.remove('open'); });
+}
 document.addEventListener('pointerdown',ev=>{
-  if(ev.target.closest('#lane')) laneDrag={x:ev.clientX};
   const sh=ev.target.closest('#sheet.on');
   if(sh&&(ev.target.closest('[data-swipe]')||ev.target.closest('.sheet-grab')||ev.target.closest('.sheet-body'))) sheetDrag={y:ev.clientY,x:ev.clientX,el:sh,moved:false};
   const sw=ev.target.closest('[data-swipe="chips"],[data-swipe="grid"]');
   if(sw&&!sh) sw.dataset.sx=ev.clientX;
+  const row=ev.target.closest('[data-swipe-row]');
+  if(row&&ev.target.closest('.swiper')){
+    const base=row.classList.contains('open')?-96:0;
+    rowDrag={row,x:ev.clientX,y:ev.clientY,base,lock:false,moved:false,id:ev.pointerId};
+  }
 });
 document.addEventListener('pointermove',ev=>{
-  if(laneDrag){ const dx=ev.clientX-laneDrag.x; Lane.nudge(dx/260); return; }
+  if(rowDrag){
+    const dx=ev.clientX-rowDrag.x, dy=ev.clientY-rowDrag.y;
+    if(!rowDrag.lock){
+      if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){ rowDrag=null; return; }
+      if(Math.abs(dx)>7) rowDrag.lock=true;
+    }
+    if(rowDrag.lock){
+      rowDrag.moved=true;
+      const el=rowDrag.row.querySelector('.swiper'); if(!el) return;
+      const cur=Math.max(-96,Math.min(0,rowDrag.base+dx));
+      el.style.transition='none'; el.style.transform=`translateX(${cur}px)`;
+      if(ev.cancelable) ev.preventDefault();
+    }
+    return;
+  }
   if(sheetDrag){
     const dy=ev.clientY-sheetDrag.y, dx=Math.abs(ev.clientX-sheetDrag.x);
     if(Math.abs(dy)>12&&Math.abs(dy)>dx*1.4){ sheetDrag.moved=true; sheetDrag.el.style.transform=`translateY(${Math.max(0,dy)}px)`; sheetDrag.el.style.transition='none'; }
@@ -2391,7 +2378,23 @@ document.addEventListener('pointermove',ev=>{
   if(sw&&sw.dataset.sx!=null){ const dx=ev.clientX-(+sw.dataset.sx); if(Math.abs(dx)>4) sw.scrollLeft-=dx, sw.dataset.sx=ev.clientX; }
 });
 document.addEventListener('pointerup',ev=>{
-  if(laneDrag){ laneDrag=null; Lane.release(); return; }
+  if(rowDrag){
+    const r=rowDrag; rowDrag=null;
+    const el=r.row.querySelector('.swiper');
+    if(el){ el.style.transition=''; el.style.transform=''; }
+    const cur=r.base+(ev.clientX-r.x);
+    if(r.moved){
+      suppressClickUntil=Date.now()+140;
+      const open=cur<-48;
+      closeOpenRows(r.row);
+      r.row.classList.toggle('open',open);
+    } else if(r.base===-96 && ev.target.closest('.swiper')){
+      /* tapping an open row closes it instead of opening the session */
+      r.row.classList.remove('open');
+      suppressClickUntil=Date.now()+140;
+    }
+    return;
+  }
   if(sheetDrag){
     const sh=sheetDrag, dy=ev.clientY-sh.y; sheetDrag=null;
     sh.el.style.transition=''; sh.el.style.transform='';
@@ -2401,24 +2404,45 @@ document.addEventListener('pointerup',ev=>{
   document.querySelectorAll('[data-swipe]').forEach(el=>{ delete el.dataset.sx; });
 });
 document.addEventListener('pointercancel',()=>{
-  if(laneDrag){ laneDrag=null; Lane.release(); }
+  if(rowDrag){ const el=rowDrag.row.querySelector('.swiper'); if(el){ el.style.transition=''; el.style.transform=''; } rowDrag=null; }
   if(sheetDrag){ sheetDrag.el.style.transition=''; sheetDrag.el.style.transform=''; sheetDrag=null; }
   document.querySelectorAll('[data-swipe]').forEach(el=>{ delete el.dataset.sx; });
 });
 
 /* rest timer */
 function startRest(sec){
+  const old=document.getElementById('restDone'); if(old) old.remove();
   S.timer={ends:Date.now()+sec*1000,label:'Rest'};
   save(); tickRest();
+}
+function showRestDone(){
+  if(document.getElementById('restDone')) return;
+  const sess=S.sessions[todayKey()];
+  const b=currentBlock(sess);
+  let msg='Rest done.', sub='';
+  if(b){
+    const ent=(sess.entries&&sess.entries[b.ex])||{sets:[]};
+    const doneN=ent.sets.filter(s=>s.done).length;
+    if(doneN<b.sets){ msg='Rest done'; sub='Set '+(doneN+1)+' of '+b.sets+' is next'; }
+    else { msg='Rest done'; sub='Next movement is up'; }
+  }
+  const d=document.createElement('div');
+  d.id='restDone'; d.className='restdone'; d.setAttribute('role','status'); d.setAttribute('aria-live','assertive');
+  d.innerHTML=`<span class="rd-dot" aria-hidden="true"></span><span class="rd-txt"><b>${esc(msg)}</b><span class="rd-sub">${esc(sub)}</span></span><button class="rd-x" data-act="rest-dismiss">OK</button>`;
+  document.body.appendChild(d);
+  try{ if(navigator.vibrate) navigator.vibrate([60,80,60]); }catch(e){}
+  toast(msg+(sub?' · '+sub:''));
 }
 function tickRest(){
   clearInterval(REST_TICK);
   const paint=()=>{
     let el=document.getElementById('restPill');
     const t=S.timer;
-    if(!t||t.ends<Date.now()){
+    if(!t){ if(el) el.remove(); clearInterval(REST_TICK); return; }
+    if(t.ends<Date.now()){
       if(el) el.remove();
       S.timer=null; clearInterval(REST_TICK);
+      showRestDone();
       return;
     }
     const left=Math.ceil((t.ends-Date.now())/1000);
@@ -2456,9 +2480,10 @@ const m=document.querySelector('meta[name="theme-color"]');
 if(m) m.content=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||'#0A0A0C';
 if(!location.hash) location.hash='#/today';
 window.addEventListener('hashchange',()=>{ closeSheet(); render(); });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden) Lane.unmount(); else render(); });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render(); });
 hydrateStore();
 render();
+maybeDesktopGate();
 </script>
 
 
