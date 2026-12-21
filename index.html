@@ -24,7 +24,7 @@
 <style>
 /* ============================================================
    SURGE v2 — "the lane"
-   Flat signage panels, hairlines, one signal colour,
+   Flat signage panels, hairlines, one signal color,
    oversized condensed numerals, one 3D moment: the track.
    ============================================================ */
 :root{
@@ -595,6 +595,78 @@ button.tag{padding:8px 11px}
 .tour-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 .tour-actions .btn{height:42px}
 html.touring{overscroll-behavior:none}
+
+
+/* =====================================================================
+   DESIGN LAYER 3 — radius system, BoardUI switch, calendar, field template
+   One corner family: outer surfaces 16, controls 10, labels 7.
+   Switch: track 9 = thumb 5 + inset 4 (outer radius = inner + padding).
+   ===================================================================== */
+:root{--rad-lg:16px;--rad-md:10px;--rad-sm:7px;--r:10px}
+
+/* outer surfaces */
+.panel.sect,#view .station,.tempo,.logger,.kpis,.topslot,.tour-card,.sheet,.cal{border-radius:var(--rad-lg)}
+.dock{border-radius:var(--rad-lg) var(--rad-lg) 0 0}
+@media(min-width:820px){.dock{border-radius:var(--rad-lg)}.sheet{border-radius:var(--rad-lg)}}
+
+/* controls */
+.btn,.chip,.search,.topfield,.stepper,.xbtn,.dock-fold,.stepbtn,.swatch,.lv-band,.logbtn,.unitbtn,.libcard,.cal-day,.cal-nav,.dock-fold,.moverow-x,.undo{border-radius:var(--rad-md)}
+.stepbtn{border-radius:var(--rad-md)}
+.xbtn{border-radius:var(--rad-md)}
+.search{border-radius:var(--rad-md)}
+.chip{border-radius:var(--rad-md)}
+.swatch{border-radius:var(--rad-md)}
+.swatch[aria-pressed="true"]{border-color:var(--chalk)}
+.tag,.lv-badge,.libcard .idx{border-radius:var(--rad-sm)}
+.tag{padding:5px 9px}
+button.tag{padding:8px 11px}
+.libcard .idx{padding:3px 6px}
+.lv-badge{padding:4px 7px}
+
+/* field template — every text field on the site */
+.topfield{display:block;width:100%;min-height:48px;background:var(--panel2);border:1px solid var(--line2);border-radius:var(--rad-md);color:var(--chalk);font-family:var(--ui);font-size:16px;font-weight:600;padding:12px 14px;margin-top:10px;outline:none;transition:border-color .15s,background .15s}
+.topfield::placeholder{color:var(--muted);font-weight:500}
+.topfield:focus{border-color:var(--signal);background:var(--floor);box-shadow:0 0 0 1px var(--signal)}
+textarea.topfield{resize:vertical;min-height:96px;line-height:1.45}
+.panel .topfield:first-of-type{margin-top:10px}
+
+/* BoardUI-style switch: track 48x28 r9, thumb 20 r5 inset 4, embossed chip */
+.toggle{width:48px;height:28px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2);position:relative;flex:0 0 auto;transition:background .2s var(--ease),border-color .2s var(--ease),box-shadow .2s var(--ease)}
+.toggle::after{display:none!important}
+.toggle::before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:5px;background:radial-gradient(circle at 50% 50%,var(--chip,#C0C0CC) 0 2.6px,transparent 3.2px),linear-gradient(180deg,#FFFFFF 0%,#EFEFF5 44%,#DDDDE6 100%);box-shadow:0 2px 3px rgba(0,0,0,.22),0 .5px 0 rgba(0,0,0,.08);transition:transform .2s var(--ease),background .2s var(--ease);--chip:#B9B9C6}
+.toggle[aria-checked="true"]{background:linear-gradient(180deg,color-mix(in srgb,var(--signal) 82%,#fff) 0%,var(--signal) 100%);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px color-mix(in srgb,var(--signal) 75%,#000)}
+.toggle[aria-checked="true"]::before{transform:translateX(20px);--chip:var(--signal)}
+
+/* month calendar (adapted from BoardUI DateCalendar) */
+.cal{margin-top:12px;padding:12px 12px 14px;border:1px solid var(--line);background:var(--panel2)}
+.cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-title{font-family:var(--ui);font-weight:800;font-size:14px;color:var(--chalk);letter-spacing:-.01em}
+.cal-nav{width:44px;height:44px;display:grid;place-items:center;color:var(--muted);border:1px solid transparent}
+.cal-nav:active{background:var(--panel);color:var(--chalk)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:4px;justify-items:center}
+.cal-wd{height:26px;display:grid;place-items:center;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cal-day{width:38px;height:38px;display:grid;place-items:center;font-size:13.5px;font-weight:700;color:var(--chalk);position:relative;font-variant-numeric:tabular-nums}
+.cal-day:active{background:var(--panel)}
+.cal-day[aria-pressed="true"]{background:var(--signal);color:var(--signal-ink);font-weight:800}
+.cal-day[data-today="1"]::after{content:"";position:absolute;bottom:4px;left:50%;width:4px;height:4px;border-radius:50%;background:var(--signal);transform:translateX(-50%)}
+.cal-day[aria-pressed="true"][data-today="1"]::after{background:var(--signal-ink)}
+.cal-blank{width:38px;height:38px}
+
+/* library: separated cards instead of edge-to-edge grid */
+.libgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px 14px 4px;background:transparent;border-bottom:0}
+@media(min-width:620px){.libgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.libcard{border:1px solid var(--line);border-radius:var(--rad-lg);overflow:hidden;background:var(--panel)}
+.libcard:active{background:var(--panel2)}
+.libcard .ph::after{background:linear-gradient(180deg,transparent 55%,color-mix(in srgb,var(--ink) 70%,transparent) 100%)}
+.libcard .tx{padding:10px 11px 13px}
+
+/* card internals must be block so aspect-ratio and text rows lay out */
+.libcard .ph{display:block}
+.libcard .tx{display:block}
+.units2 .btn{min-width:56px;padding:0 10px}
+
+.libcard .nm,.libcard .mt2,.libcard .idx,.lv-badge{display:block}
+.libcard .mt2{margin-top:5px}
 </style>
 </head>
 <body>
@@ -694,8 +766,8 @@ function exNeeds(exId){
   const t=(e.equipment||'').toLowerCase();
   return EQUIP_RULES.filter(([k,r])=>r.test(t)).map(([k])=>k);
 }
-/* Bands are sold by colour. The light-to-heavy order below follows the Thera-Band
-   sequence, the closest thing to a shared convention; brands vary, so the colour is
+/* Bands are sold by color. The light-to-heavy order below follows the Thera-Band
+   sequence, the closest thing to a shared convention; brands vary, so the color is
    stored as the set's load label rather than converted to pounds. */
 const BAND_COLORS=['Yellow','Red','Green','Blue','Black','Silver','Gold'];
 const BAND_HEX={Yellow:'#F2CE3A',Red:'#E0443E',Green:'#2FA34B',Blue:'#3B82F6',Black:'#3A3A45',Silver:'#B4BCC6',Gold:'#C9A227'};
@@ -1204,7 +1276,11 @@ function topSlotEditorHTML(){
     ${t.type==='countdown'?`<div class="panel" style="padding:14px;margin-top:14px">
       <div class="kicker">Countdown</div>
       <input id="topTitle" class="topfield" type="text" maxlength="30" placeholder="Name, e.g. Meet" value="${esc(t.title||'')}">
-      <input id="topDate" class="topfield" type="date" value="${esc(t.date||'')}">
+      <div class="between" style="margin-top:14px">
+        <span class="tiny muted">${t.date?esc(dayName(t.date)):'No date picked'}</span>
+        <button class="tiny muted" data-act="cal-today" style="text-decoration:underline">Jump to today</button>
+      </div>
+      ${calHTML()}
     </div>`:''}
     ${t.type==='streak'?`<div class="panel" style="padding:14px;margin-top:14px">
       <div class="kicker">Streak</div>
@@ -1213,7 +1289,39 @@ function topSlotEditorHTML(){
     <button class="btn btn--primary btn--block" style="margin-top:16px" data-act="top-done">Done</button>
     <div style="height:8px"></div>`;
 }
-function openTop(){ openSheet(topSlotEditorHTML()); }
+let CAL_Y=0, CAL_M=0;
+function calHTML(){
+  const now=new Date();
+  if(!CAL_Y&&!CAL_M){ CAL_Y=now.getFullYear(); CAL_M=now.getMonth(); }
+  const y=CAL_Y, m=CAL_M;
+  const title=new Date(y,m,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  const sel=(S.top&&S.top.date)||'';
+  const tkey=todayKey();
+  const start=new Date(y,m,1).getDay();
+  const dim=new Date(y,m+1,0).getDate();
+  let cells='';
+  for(let i=0;i<start;i++) cells+='<span class="cal-blank" aria-hidden="true"></span>';
+  for(let d=1;d<=dim;d++){
+    const ds=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    cells+=`<button type="button" class="cal-day" data-act="cal-pick" data-d="${ds}" aria-pressed="${sel===ds}"${ds===tkey?' data-today="1"':''} aria-label="${d} ${esc(title)}">${d}</button>`;
+  }
+  const wd=['Su','Mo','Tu','We','Th','Fr','Sa'].map(w=>`<span class="cal-wd" aria-hidden="true">${w}</span>`).join('');
+  return `<div class="cal" role="group" aria-label="Pick a date">
+    <div class="cal-top">
+      <button type="button" class="cal-nav" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M9 4L5.707 7.293a1 1 0 000 1.414L9 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <b class="cal-title">${esc(title)}</b>
+      <button type="button" class="cal-nav" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M7 4l3.293 3.293a1 1 0 010 1.414L7 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="cal-grid">${wd}${cells}</div>
+  </div>`;
+}
+function openTop(reset){
+  if(reset!==false){
+    const base=(S.top&&S.top.date)?new Date(S.top.date+'T12:00:00'):new Date();
+    CAL_Y=base.getFullYear(); CAL_M=base.getMonth();
+  }
+  openSheet(topSlotEditorHTML());
+}
 function readTopPhoto(file){
   const fr=new FileReader();
   fr.onload=()=>{
@@ -1686,8 +1794,8 @@ function viewYou(){
         </div></div>
       <div class="listrow"><div><div class="nm">Light mode</div></div>
         <button class="toggle" role="switch" aria-checked="${!dark}" data-act="theme" aria-label="Light mode"></button></div>
-      <div class="listrow" style="border-bottom:0;padding-bottom:2px"><div><div class="nm">Accent colour</div></div></div>
-      <div class="swatches" role="group" aria-label="Accent colour" style="padding-bottom:10px">
+      <div class="listrow" style="border-bottom:0;padding-bottom:2px"><div><div class="nm">Accent color</div></div></div>
+      <div class="swatches" role="group" aria-label="Accent color" style="padding-bottom:10px">
         ${ACCENTS.map(a=>`<button class="swatch" data-act="accent" data-a="${a.id}" aria-pressed="${(document.documentElement.dataset.accent||'ember')===a.id}" style="--sw:${a.sw}"><i></i><span>${a.name}</span></button>`).join('')}
       </div>
       <div class="listrow"><div><div class="nm">Today header</div><div class="sub">Photo, note, countdown or streak.</div></div>
@@ -2055,6 +2163,10 @@ document.addEventListener('click',ev=>{
       save(); openTop(); render();
       break;
     }
+    case 'cal-prev': { CAL_M--; if(CAL_M<0){ CAL_M=11; CAL_Y--; } openTop(false); break; }
+    case 'cal-next': { CAL_M++; if(CAL_M>11){ CAL_M=0; CAL_Y++; } openTop(false); break; }
+    case 'cal-pick': { if(S.top){ S.top.date=el.dataset.d||''; save(); } openTop(false); render(); break; }
+    case 'cal-today': { if(S.top){ S.top.date=todayKey(); save(); } openTop(false); render(); break; }
     case 'rest-dismiss': {
       const r=document.getElementById('restDone'); if(r) r.remove();
       if(S.timer&&S.timer.done){ S.timer=null; save(); }
@@ -2751,7 +2863,7 @@ const TOUR_STEPS=[
   {r:'library', sel:'.libbar', t:'Library', d:'Lifts, stretches and short reads. Search by name or filter by muscle.'},
   {r:'library', sel:'.libgrid', t:'Exercise cards', d:'The badge shows your stage for that lift. Open one for videos, steps, cues and mistakes.'},
   {r:'progress', sel:'.kpis', t:'Progress', d:'Sessions, sets, time and best lifts. Swipe a history row left to delete it.'},
-  {r:'you', sel:'#view .panel.sect', t:'You', d:'Units, equipment, colours, storage and this tour. Everything is here whenever you need it.'}
+  {r:'you', sel:'#view .panel.sect', t:'You', d:'Units, equipment, colors, storage and this tour. Everything is here whenever you need it.'}
 ];
 let tourIdx=0, tourEl=null;
 function startTour(){
