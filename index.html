@@ -65,6 +65,17 @@ html[data-theme="light"]{
   --trackline:#9E988A;
   --warn:#9A6512;
 }
+html[data-accent="volt"]{--signal:#C6F432;--signal-ink:#0A0A0C}
+html[data-accent="ice"]{--signal:#5BC8FF;--signal-ink:#0A0A0C}
+html[data-accent="rose"]{--signal:#FF5C8A;--signal-ink:#0A0A0C}
+html[data-accent="solar"]{--signal:#FFC94A;--signal-ink:#0A0A0C}
+html[data-accent="iris"]{--signal:#B49CFF;--signal-ink:#0A0A0C}
+html[data-theme="light"][data-accent="ember"]{--signal:#C63D10;--signal-ink:#FFF8F1}
+html[data-theme="light"][data-accent="volt"]{--signal:#4C6B00;--signal-ink:#FFFFFF}
+html[data-theme="light"][data-accent="ice"]{--signal:#0B6694;--signal-ink:#FFFFFF}
+html[data-theme="light"][data-accent="rose"]{--signal:#B4163F;--signal-ink:#FFFFFF}
+html[data-theme="light"][data-accent="solar"]{--signal:#7A5200;--signal-ink:#FFFFFF}
+html[data-theme="light"][data-accent="iris"]{--signal:#4B35B8;--signal-ink:#FFFFFF}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button,a,input,label,.chip,.wtick{touch-action:manipulation}
 html,body{margin:0;padding:0}
@@ -260,13 +271,11 @@ button.tag{padding:8px 10px}
 .dock .stepbtn{width:44px;height:44px;font-size:19px}
 .dock .logbtn{height:52px;margin-top:8px;font-size:18.5px}
 #restPill{
-  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + var(--safe-b) + 18px);
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + var(--safe-b) + var(--dockh,0px) + 16px);
   z-index:44;background:var(--chalk);color:var(--ink);
   font-family:var(--disp);font-weight:900;font-size:15px;letter-spacing:.1em;
   padding:8px 15px;border-radius:2px;display:flex;gap:9px;align-items:center;
-  transition:bottom .2s var(--ease);
 }
-body.hasdock #restPill{bottom:calc(var(--tabh) + var(--safe-b) + 216px)}
 #restPill b{font-variant-numeric:tabular-nums}
 
 /* ---------- buttons ---------- */
@@ -322,6 +331,9 @@ body.hasdock #restPill{bottom:calc(var(--tabh) + var(--safe-b) + 216px)}
 .custom-note{border-left:2px solid var(--signal);padding-left:10px;color:var(--muted);font-size:12px;line-height:1.5;margin-top:8px}
 .custom-row{display:flex;align-items:center;gap:8px;margin-top:10px}
 .custom-val{font-family:var(--disp);font-weight:900;font-size:24px;min-width:2ch;text-align:center}
+.bandpill{display:flex;align-items:center;justify-content:center;gap:8px;flex:1 1 auto;min-width:0;min-height:44px;font-family:var(--disp);font-weight:900;font-size:24px;text-transform:uppercase;letter-spacing:.03em;line-height:1}
+.bandpill i{flex:0 0 auto;width:13px;height:13px;border-radius:50%;background:var(--bc,var(--muted));box-shadow:0 0 0 2px color-mix(in srgb,var(--chalk) 22%,transparent)}
+.bandpill b{font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{padding:44px 20px;text-align:center;color:var(--muted);font-size:13px}
 
 /* ---------- progress ---------- */
@@ -401,16 +413,13 @@ body.hasdock #restPill{bottom:calc(var(--tabh) + var(--safe-b) + 216px)}
 
 /* ---------- toast ---------- */
 .toast{
-  position:fixed;left:50%;bottom:calc(var(--tabh) + var(--safe-b) + 14px);transform:translate(-50%,10px);
+  position:fixed;left:50%;bottom:calc(var(--tabh) + var(--safe-b) + var(--dockh,0px) + 14px);transform:translate(-50%,10px);
   background:var(--chalk);color:var(--ink);z-index:90;
   font-size:12.5px;font-weight:700;padding:10px 15px;border-radius:2px;
   opacity:0;pointer-events:none;transition:opacity .2s,transform .2s var(--ease);
   max-width:min(88vw,420px);text-align:center;
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
-body.hasdock .toast{bottom:calc(var(--tabh) + var(--safe-b) + 216px)}
-body.hasdock.dockmini .toast{bottom:calc(var(--tabh) + var(--safe-b) + 150px)}
-body.hasdock.dockmini #restPill{bottom:calc(var(--tabh) + var(--safe-b) + 150px)}
 
 /* ---------- misc ---------- */
 .listrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px solid var(--line);width:100%}
@@ -449,25 +458,22 @@ button.topslot{align-items:flex-start}
 .topslot-num{font-family:var(--disp);font-weight:900;font-size:64px;line-height:.82;margin-top:6px}
 .topslot-num span{font-family:var(--ui);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-left:8px}
 .topslot-num+div{margin-top:6px}
-.top-spotify{width:100%;border:0;border-radius:8px;margin-top:10px;display:block}
 .topfield{display:block;width:100%;background:var(--floor);border:1px solid var(--line2);border-radius:var(--r);color:var(--chalk);font-family:var(--ui);font-size:16px;padding:12px;margin-top:8px}
 textarea.topfield{resize:vertical;min-height:76px}
 .topfield::placeholder{color:var(--muted)}
 
 /* ---------- rest timer done prompt ---------- */
-.restdone{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + var(--safe-b) + 16px);z-index:46;display:flex;align-items:center;gap:10px;background:var(--signal);color:var(--signal-ink);padding:10px 10px 10px 14px;border-radius:2px;max-width:calc(100vw - 20px);box-shadow:0 12px 34px -14px #000;animation:rdin .3s var(--ease) both}
+.restdone{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + var(--safe-b) + var(--dockh,0px) + 20px);z-index:46;display:flex;align-items:center;gap:10px;background:var(--signal);color:var(--signal-ink);padding:10px 10px 10px 14px;border-radius:2px;max-width:calc(100vw - 20px);box-shadow:0 12px 34px -14px #000;animation:rdin .3s var(--ease) both}
 @keyframes rdin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 .restdone .rd-dot{width:8px;height:8px;border-radius:50%;background:var(--signal-ink);flex:0 0 auto;animation:blip 1s infinite}
 .restdone .rd-txt{display:flex;flex-direction:column;line-height:1.2;min-width:0}
 .restdone .rd-txt b{font-size:13.5px;font-weight:800;letter-spacing:.02em}
 .restdone .rd-sub{font-size:11.5px;font-weight:700;opacity:.82}
 .restdone .rd-x{flex:0 0 auto;min-width:44px;min-height:36px;padding:0 12px;background:var(--signal-ink);color:var(--signal);font-weight:800;font-size:11px;letter-spacing:.1em;text-transform:uppercase;border-radius:2px;text-align:center}
-body.hasdock .restdone{bottom:calc(var(--tabh) + var(--safe-b) + 226px)}
-body.hasdock.dockmini .restdone{bottom:calc(var(--tabh) + var(--safe-b) + 160px)}
 
 /* ---------- swipe rows (history delete) ---------- */
 .swipe-row{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
-.swipe-row .listrow{border-bottom:0}
+.swipe-row .listrow,.swipe-row .prrow{border-bottom:0;background:var(--ink)}
 .swipe-row .swipe-del{position:absolute;right:0;top:0;bottom:0;width:96px;display:grid;place-items:center;background:var(--signal);color:var(--signal-ink);font-weight:800;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
 .swipe-row .swiper{position:relative;z-index:1;background:var(--ink);touch-action:pan-y;transition:transform .22s var(--ease);will-change:transform}
 .swipe-row.open .swiper{transform:translateX(-96px)}
@@ -476,6 +482,18 @@ body.hasdock.dockmini .restdone{bottom:calc(var(--tabh) + var(--safe-b) + 160px)
 .listrow>div{min-width:0}
 .listrow>.btn,.listrow>label.btn{flex:0 0 auto;white-space:nowrap}
 .listrow--tight{padding:10px 0}
+
+/* ---------- movements list row with remove ---------- */
+.moverow{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.moverow .listrow{flex:1 1 auto;border-bottom:0;padding-right:4px}
+.moverow-x{flex:0 0 auto;width:44px;height:44px;display:grid;place-items:center;color:var(--muted);font-size:20px;line-height:1}
+.moverow-x:active{color:var(--signal)}
+
+/* ---------- accent swatches ---------- */
+.swatches{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 14px}
+.swatch{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;min-height:40px;border:1px solid var(--line2);border-radius:2px;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--chalk)}
+.swatch i{width:14px;height:14px;border-radius:50%;background:var(--sw);flex:0 0 auto}
+.swatch[aria-pressed="true"]{border-color:var(--chalk);background:var(--panel2)}
 
 /* ---------- desktop gate ---------- */
 .deskgate{position:fixed;inset:0;z-index:500;background:var(--ink);display:flex;align-items:center;justify-content:center;padding:28px}
@@ -581,11 +599,21 @@ function exNeeds(exId){
   const t=(e.equipment||'').toLowerCase();
   return EQUIP_RULES.filter(([k,r])=>r.test(t)).map(([k])=>k);
 }
+/* Bands are sold by colour. The light-to-heavy order below follows the Thera-Band
+   sequence, the closest thing to a shared convention; brands vary, so the colour is
+   stored as the set's load label rather than converted to pounds. */
+const BAND_COLORS=['Yellow','Red','Green','Blue','Black','Silver','Gold'];
+const BAND_HEX={Yellow:'#F2CE3A',Red:'#E0443E',Green:'#2FA34B',Blue:'#3B82F6',Black:'#3A3A45',Silver:'#B4BCC6',Gold:'#C9A227'};
+function isBandEx(exId){
+  const e=EX[exId]||ST[exId]; if(!e) return false;
+  const needs=exNeeds(exId);
+  return needs.length===1&&needs[0]==='band';
+}
 const isBlocked=id=>exNeeds(id).some(t=>S.equipment[t]===false);
 
 /* ---------------- state ---------------- */
 function blank(){
-  return {v:3,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},top:{type:'none',text:'',title:'',date:'',photo:'',music:''}};
+  return {v:3,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},top:{type:'none',text:'',title:'',date:'',photo:''}};
 }
 let S=null;
 /* storage choice: 'device' or 'folder'. Folder handle lives in memory + IndexedDB. */
@@ -606,6 +634,7 @@ function normalize(o){
   o.levels=o.levels&&typeof o.levels==='object'?o.levels:{};
   o.levelPresets=o.levelPresets&&typeof o.levelPresets==='object'?o.levelPresets:{};
   o.top=Object.assign(b.top,o.top||{});
+  if(o.top.type==='music') o.top.type='none';
   /* old broad Machine toggle carried over: switch the split machine toggles off too */
   if(o.equipment&&o.equipment.machine===false){ MACHINE_KEYS.forEach(k=>{ if(o.equipment[k]===undefined) o.equipment[k]=false; }); }
   if(!o.v) o.v=3;
@@ -716,6 +745,11 @@ function resolveBlock(dayId,exId){
   return block;
 }
 function blocksForDay(dayId){ return (P[dayId]?P[dayId].blocks:[]).map(b=>resolveBlock(dayId,b.ex)).filter(Boolean); }
+function sessionBlocks(sess){
+  const res=blocksForDay(sess?sess.dayId:null);
+  const rem=(sess&&sess.removed)||[];
+  return rem.length?res.filter(b=>!rem.includes(b.baseEx)&&!rem.includes(b.ex)):res;
+}
 function setLv(exId,lv){
   S.levels[exId]=S.levels[exId]||{};
   S.levels[exId].lv=clamp(lv|0,1,LV_MAX);
@@ -815,7 +849,7 @@ function getSession(k,create,dayId){
   if(!create) return null;
   const id=dayId||dayForDate(k);
   if(!id) return null;
-  S.sessions[k]={dayId:id,startedAt:null,endedAt:null,pausedMs:0,pausedAt:null,entries:{},warmup:{},cooldown:{},autoSwaps:[]};
+  S.sessions[k]={dayId:id,startedAt:null,endedAt:null,pausedMs:0,pausedAt:null,entries:{},warmup:{},cooldown:{},autoSwaps:[],removed:[]};
   return S.sessions[k];
 }
 function entryFor(sess,exId){
@@ -854,7 +888,7 @@ function sessionTotals(sess){
   let total=d.warmup.length+d.cooldown.length, done=0;
   d.warmup.forEach((_,i)=>{ if(sess.warmup[i]) done++; });
   d.cooldown.forEach((_,i)=>{ if(sess.cooldown[i]) done++; });
-  blocksForDay(sess.dayId).forEach(b=>{
+  sessionBlocks(sess).forEach(b=>{
     const e=sess.entries[b.ex];
     const n=e&&e.sets.length?e.sets.length:b.sets;
     total+=n;
@@ -879,7 +913,7 @@ function lastPerformance(exId,beforeKey){
 function bestSet(exId){
   const baseEx=baseForDay((S.sessions[todayKey()]||{}).dayId,exId)||exId;
   const ids=[exId,baseEx];
-  let best=0,at=null,w=0,r=0;
+  let best=0,at=null,w=0,r=0,label='';
   Object.keys(S.sessions).forEach(k=>{
     const o=S.sessions[k];
     ids.forEach(id=>{
@@ -888,11 +922,11 @@ function bestSet(exId){
         if(!s.done) return;
         const ww=parseFloat(s.w)||0, rr=parseFloat(s.r)||0;
         const score=ww>0?ww*(1+rr/30):rr;
-        if(score>best){ best=score; at=k; w=ww; r=rr; }
+        if(score>best){ best=score; at=k; w=ww; r=rr; label=String(s.w||''); }
       });
     });
   });
-  return {score:best,at,w,r};
+  return {score:best,at,w,r,label};
 }
 function strengthSessions(){
   return Object.keys(S.sessions).filter(k=>{
@@ -916,16 +950,19 @@ function suggest(exId,dayKey){
   const lo=m?+m[1]:8, hi=m?+m[2]:10;
   const last=lastPerformance(baseEx===exId?exId:baseEx,dayKey);
   const inc=S.profile.units==='kg'?2.5:5;
-  if(!last) return {last:null,today:null,next:null,lo,hi,inc,first:true,cond:!!(b&&b.cond)};
+  const band=isBandEx(baseEx);
+  if(!last) return {last:null,today:null,next:null,lo,hi,inc,first:true,cond:!!(b&&b.cond),band};
   const top=last.sets.reduce((a,s)=>{
     const w=parseFloat(s.w)||0,r=parseFloat(s.r)||0;
-    if(!a) return {w,r};
-    return (w*(1+r/30))>(a.w*(1+a.r/30))?{w,r}:a;
+    if(band) return (!a||r>(a.r||0))?{w:0,r,label:s.w||''}:a;
+    if(!a) return {w,r,label:s.w||''};
+    return (w*(1+r/30))>(a.w*(1+a.r/30))?{w,r,label:s.w||''}:a;
   },null);
   const hitTop=(parseFloat(top.r)||0)>=hi;
   const st=lvState(baseEx), cfg=st.custom||stageSettings(st.lv);
   const scaled=top.w>0?Math.round(top.w*cfg.wMul):null;
   const today=top.w>0?(hitTop?scaled+inc:scaled):null;
+  if(band) return {last:{w:0,r:top.r},lastLabel:top.label,lastKey:last.date,today:null,next:null,lo,hi,inc,first:false,cond:false,band:true,lvl:st.lv,custom:!!st.custom,presetName:st.customPreset||''};
   return {last:top,lastKey:last.date,today,next:today!=null?today+inc:null,lo,hi,inc,first:false,cond:!!(b&&b.cond),lvl:st.lv,custom:!!st.custom,presetName:st.customPreset||''};
 }
 
@@ -937,6 +974,19 @@ function suggest(exId,dayKey){
 const $=id=>document.getElementById(id);
 let LIB={tab:'lift',q:'',muscle:'',near:false};
 let REST_TICK=null;
+const ACCENTS=[
+  {id:'ember',name:'Ember',sw:'#FF5A1F'},
+  {id:'volt',name:'Volt',sw:'#C6F432'},
+  {id:'ice',name:'Ice',sw:'#5BC8FF'},
+  {id:'rose',name:'Rose',sw:'#FF5C8A'},
+  {id:'solar',name:'Solar',sw:'#FFC94A'},
+  {id:'iris',name:'Iris',sw:'#B49CFF'}
+];
+function setAccent(a){
+  if(!ACCENTS.some(x=>x.id===a)) a='ember';
+  document.documentElement.dataset.accent=a;
+  try{ localStorage.setItem('surge.accent',a); }catch(e){}
+}
 
 /* ---------------- week ---------------- */
 function weekDays(){
@@ -963,7 +1013,7 @@ function doneCount(sess,exId){
 }
 function currentIdx(sess){
   const d=P[sess.dayId]; if(!d) return -1;
-  const resolved=blocksForDay(sess.dayId);
+  const resolved=sessionBlocks(sess);
   for(let i=0;i<resolved.length;i++){
     const b=resolved[i];
     const e=sess.entries[b.ex];
@@ -976,7 +1026,7 @@ function currentIdx(sess){
 }
 function allDone(sess){
   const d=P[sess.dayId]; if(!d) return false;
-  const resolved=blocksForDay(sess.dayId);
+  const resolved=sessionBlocks(sess);
   return resolved.every(b=>{
     const e=sess.entries[b.ex];
     if(e&&e.skipped) return true;
@@ -993,13 +1043,6 @@ function todayTopHTML(sess){
 }
 
 /* ---------------- top slot: what sits above the session ---------------- */
-function spotifyEmbed(link){
-  const v=String(link||'').trim();
-  if(!v) return '';
-  const m=v.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/)||v.match(/spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)/);
-  if(!m) return '';
-  return {url:`https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0`,h:m[1]==='track'?80:152};
-}
 function streakDays(){
   let n=0;
   const d=new Date();
@@ -1022,11 +1065,11 @@ function weekTotals(){
 }
 function topSlotHTML(){
   const t=(S&&S.top)||{type:'none'};
-  const edit=`<button class="topslot-edit" data-act="top-open" aria-label="Change top section">${t.type==='none'?'Add':'Change'}</button>`;
-  const ghost=`<button class="topslot topslot--ghost" data-act="top-open"><span class="kicker">Top of Today</span><span class="tiny muted">Add a photo, note, countdown, streak or music</span></button>`;
+  const edit=`<button class="topslot-edit" data-act="top-open" aria-label="Change header">${t.type==='none'?'Add':'Change'}</button>`;
+  const ghost=`<button class="topslot topslot--ghost" data-act="top-open"><span class="kicker">Header</span><span class="tiny muted">Add a photo, note, countdown or streak</span></button>`;
 
   if(t.type==='photo'&&t.photo){
-    return `<section class="topslot topslot--photo" aria-label="Top photo"><img src="${t.photo}" alt="">${edit}</section>`;
+    return `<section class="topslot topslot--photo" aria-label="Header photo"><img src="${t.photo}" alt="">${edit}</section>`;
   }
   if(t.type==='note'&&(t.text||'').trim()){
     return `<section class="topslot topslot--note"><div class="kicker">Focus</div><p class="topslot-big">${esc(t.text)}</p>${edit}</section>`;
@@ -1039,47 +1082,37 @@ function topSlotHTML(){
     const n=streakDays(), wk=weekTotals();
     return `<section class="topslot topslot--streak"><div class="kicker">Streak</div><div class="topslot-num">${n}<span>${n===1?'day in a row':'days in a row'}</span></div><div class="tiny muted" style="margin-top:6px">${wk.done} of 5 sessions this week · ${wk.sets} sets</div>${edit}</section>`;
   }
-  if(t.type==='music'&&(t.music||'').trim()){
-    const em=spotifyEmbed(t.music);
-    if(em) return `<section class="topslot topslot--music"><div class="kicker">Music</div><iframe class="top-spotify" src="${em.url}" height="${em.h}" title="Spotify player" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>${edit}</section>`;
-    return `<section class="topslot topslot--note"><div class="kicker">Listening to</div><p class="topslot-big">${esc(t.music)}</p>${edit}</section>`;
-  }
   return ghost;
 }
 function topSlotEditorHTML(){
   const t=(S&&S.top)||{type:'none'};
-  const types=[['none','None'],['photo','Photo'],['note','Note'],['countdown','Countdown'],['streak','Streak'],['music','Music']];
-  return `<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Top of Today</div>
-      <h2 class="disp" style="font-size:34px;margin-top:4px">Top section</h2></div>
+  const types=[['none','None'],['photo','Photo'],['note','Note'],['countdown','Countdown'],['streak','Streak']];
+  return `<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Today</div>
+      <h2 class="disp" style="font-size:34px;margin-top:4px">Header</h2></div>
     <button class="xbtn" data-act="top-done" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <p class="small muted" style="margin-top:10px">Pick what sits above your session. It stays on this device.</p>
+    <p class="small muted" style="margin-top:10px">Choose what appears above the session each day.</p>
     <div class="chips" style="margin-top:12px">
       ${types.map(([k,l])=>`<button class="chip" data-act="top-type" data-t="${k}" aria-pressed="${t.type===k}">${l}</button>`).join('')}
     </div>
     ${t.type==='photo'?`<div class="panel" style="padding:14px;margin-top:14px">
       <div class="kicker">Photo</div>
-      <p class="tiny muted" style="margin-top:6px">Any picture from your phone. It is shrunk and stored here on the device.</p>
+      <p class="tiny muted" style="margin-top:6px">Any picture from your phone. It is resized and stored on this device.</p>
       <label class="btn btn--block" style="margin-top:12px;cursor:pointer">Choose photo<input type="file" accept="image/*" id="topPhoto" hidden></label>
       ${t.photo?`<button class="btn btn--ghost btn--block" style="margin-top:8px" data-act="top-clear-photo">Remove photo</button>`:''}
     </div>`:''}
     ${t.type==='note'?`<div class="panel" style="padding:14px;margin-top:14px">
       <div class="kicker">Your line</div>
-      <textarea id="topText" class="topfield" rows="3" maxlength="120" placeholder="What you want in your head before set one">${esc(t.text||'')}</textarea>
-      <p class="tiny muted" style="margin-top:8px">A reminder, a cue, a line you like. Two lines max reads best.</p>
+      <textarea id="topText" class="topfield" rows="3" maxlength="120" placeholder="A thought for before set one">${esc(t.text||'')}</textarea>
+      <p class="tiny muted" style="margin-top:8px">Short reads best. Two lines is plenty.</p>
     </div>`:''}
     ${t.type==='countdown'?`<div class="panel" style="padding:14px;margin-top:14px">
       <div class="kicker">Countdown</div>
-      <input id="topTitle" class="topfield" type="text" maxlength="30" placeholder="What's the date? e.g. Meet, Vacation" value="${esc(t.title||'')}">
+      <input id="topTitle" class="topfield" type="text" maxlength="30" placeholder="Name, e.g. Meet" value="${esc(t.title||'')}">
       <input id="topDate" class="topfield" type="date" value="${esc(t.date||'')}">
     </div>`:''}
     ${t.type==='streak'?`<div class="panel" style="padding:14px;margin-top:14px">
       <div class="kicker">Streak</div>
-      <p class="tiny muted" style="margin-top:6px">Counts finished sessions on back-to-back days, and shows sessions and sets this week. Nothing to set up.</p>
-    </div>`:''}
-    ${t.type==='music'?`<div class="panel" style="padding:14px;margin-top:14px">
-      <div class="kicker">Music</div>
-      <input id="topMusic" class="topfield" type="url" inputmode="url" placeholder="https://open.spotify.com/track/..." value="${esc(t.music||'')}">
-      <p class="tiny muted" style="margin-top:8px">Paste a Spotify track, album or playlist link and a player sits up top. iPhones do not let a web page read what the Spotify app is playing, so this is a player you choose — or type what you're listening to for a plain line.</p>
+      <p class="tiny muted" style="margin-top:6px">Counts finished sessions on back-to-back days, plus sessions and sets this week.</p>
     </div>`:''}
     <button class="btn btn--primary btn--block" style="margin-top:16px" data-act="top-done">Done</button>
     <div style="height:8px"></div>`;
@@ -1097,7 +1130,7 @@ function readTopPhoto(file){
         c.getContext('2d').drawImage(img,0,0,w,h);
         let out=c.toDataURL('image/jpeg',0.72);
         if(out.length>700000){ const c2=document.createElement('canvas'); c2.width=Math.round(w*.8); c2.height=Math.round(h*.8); c2.getContext('2d').drawImage(img,0,0,c2.width,c2.height); out=c2.toDataURL('image/jpeg',0.58); }
-        S.top=Object.assign({type:'photo',text:'',title:'',date:'',photo:'',music:''},S.top||{},{type:'photo',photo:out});
+        S.top=Object.assign({type:'photo',text:'',title:'',date:'',photo:''},S.top||{},{type:'photo',photo:out});
         save(); closeSheet(); render(); toast('Photo set.');
       }catch(e){ toast('Could not use that photo.'); }
     };
@@ -1156,12 +1189,21 @@ function tempoHTML(exId,key){
   if(sg.first){
     return `<div class="tempo">
       <div><div class="k">First time</div><div class="v" style="color:var(--muted)">—</div><div class="d">no history yet</div></div>
-      <div class="now"><div class="k">Today</div><div class="v">${sg.lo}–${sg.hi}</div><div class="d">pick a light weight</div></div>
+      <div class="now"><div class="k">Today</div><div class="v">${sg.lo}–${sg.hi}</div><div class="d">${isBandEx(exId)?'pick a band':'pick a light weight'}</div></div>
       <div><div class="k">Next</div><div class="v" style="color:var(--muted)">—</div><div class="d">after today</div></div>
     </div>`;
   }
   const f=v=>v==null?'—':`${v}`;
   const sd=k=>k?parseKey(k).toLocaleDateString(undefined,{weekday:'short',day:'numeric'}):'';
+  if(isBandEx(exId)){
+    const dr=(S.sessions[key]&&S.sessions[key]._draft&&S.sessions[key]._draft[exId])||null;
+    const lbl=sg.lastLabel||'—';
+    return `<div class="tempo">
+      <div><div class="k">Last</div><div class="v">${esc(lbl)}<span class="u">${sg.last?'× '+sg.last.r:''}</span></div><div class="d">${esc(sd(sg.lastKey))}</div></div>
+      <div class="now"><div class="k">Today</div><div class="v">${esc(dr?dr.w:'—')}</div><div class="d">aim ${sg.lo}–${sg.hi} reps</div></div>
+      <div><div class="k">Next</div><div class="v" style="color:var(--muted)">—</div><div class="d">step up when it feels easy</div></div>
+    </div>`;
+  }
   return `<div class="tempo">
     <div><div class="k">Last</div><div class="v">${f(sg.last?sg.last.w:null)}<span class="u">${u}×${sg.last?sg.last.r:''}</span></div><div class="d">${esc(sd(sg.lastKey))}</div></div>
     <div class="now"><div class="k">Today</div><div class="v">${f(sg.today)}<span class="u">${sg.today!=null?u:'BW'}</span></div><div class="d">aim ${sg.lo}–${sg.hi} reps</div></div>
@@ -1211,31 +1253,48 @@ function introHTML(){
 }
 
 function readyHTML(k){
-  const dayId=dayForDate(k)||'A';
+  const dayId=dayForDate(k);
+  if(!dayId){
+    return `<div class="fade">
+      ${todayTopHTML(null)}
+      <div class="station">
+        <div class="station-ghost">REST</div>
+        <div class="kicker">Rest day</div>
+        <h1>Rest day.</h1>
+        <p class="small muted" style="margin-top:10px;max-width:40ch">Nothing is on the schedule today. Let your body catch up.</p>
+        <button class="btn btn--block" style="margin-top:18px;height:56px" data-act="train-anyway">Train anyway</button>
+      </div>
+    </div>`;
+  }
   const d=P[dayId];
-  const weekend=!dayForDate(k);
+  const sess=S.sessions[k];
+  const blocks=sessionBlocks({dayId,removed:(sess&&sess.removed)||[]});
+  const removedN=(sess&&sess.removed&&sess.removed.length)||0;
   return `<div class="fade">
     ${todayTopHTML(null)}
     <div class="station">
-      <div class="station-ghost">${weekend?'REST':pad2(DAY_ORDER.indexOf(dayId)+1)}</div>
-      <div class="kicker">${weekend?'Rest day':'Today'} · ${esc(d.duration)}</div>
+      <div class="station-ghost">${pad2(DAY_ORDER.indexOf(dayId)+1)}</div>
+      <div class="kicker">Today · ${esc(d.duration)}</div>
       <h1>${esc(d.title)}</h1>
-      <div class="small muted" style="max-width:44ch">${esc(weekend?'Nothing on the schedule today. Rest counts, but any session can start anyway.':d.purpose)}</div>
-      <div class="station-meta" style="margin-top:12px">${d.blocks.length} movements <span class="tag">${d.kind==='strength'?'Strength':'Recovery'}</span></div>
+      <div class="small muted" style="max-width:44ch">${esc(d.purpose)}</div>
+      <div class="station-meta" style="margin-top:12px">${blocks.length} movements <span class="tag">${d.kind==='strength'?'Strength':'Recovery'}</span></div>
       <button class="btn btn--primary btn--block" style="margin-top:18px;height:56px" data-act="start" data-day="${dayId}">
-        ${weekend?'Start anyway':'Start '+esc(d.title)}
+        Start ${esc(d.title)}
       </button>
     </div>
     <div class="panel sect">
-      <div class="head"><h2>Today's movements</h2><span class="tiny muted">${d.blocks.length} stations</span></div>
-      ${blocksForDay(dayId).map((b,i)=>{const e=EX[b.ex]||ST[b.ex];const label=stageLabel(b.baseEx);return `
-        <button class="listrow" data-act="open-ex" data-ex="${b.ex}">
-          <div style="min-width:0">
-            <div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div>
-            <div class="sub">${label.custom?esc(label.text):esc(label.full)} · ${b.sets} × ${esc(b.reps)}${b.note?' · '+esc(b.note):''}</div>
-          </div>
-          <span class="chev">›</span>
-        </button>`}).join('')}
+      <div class="head"><h2>Today's movements</h2>${removedN?`<button class="tiny muted" data-act="restore-removed" style="text-decoration:underline">Restore removed</button>`:`<span class="tiny muted">${blocks.length} stations</span>`}</div>
+      ${blocks.map((b,i)=>{const e=EX[b.ex]||ST[b.ex];const label=stageLabel(b.baseEx);return `
+        <div class="moverow">
+          <button class="listrow" data-act="open-ex" data-ex="${b.ex}">
+            <div style="min-width:0">
+              <div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div>
+              <div class="sub">${label.custom?esc(label.text):esc(label.full)} · ${b.sets} × ${esc(b.reps)}${b.note?' · '+esc(b.note):''}</div>
+            </div>
+            <span class="chev">›</span>
+          </button>
+          <button class="moverow-x" data-act="remove-movement" data-ex="${b.baseEx}" aria-label="Remove ${esc(e?e.name:'movement')} from today">×</button>
+        </div>`}).join('')}
     </div>
     <div class="panel sect">
       <div class="head"><h2>Warm-up</h2><span class="tiny muted">5 min</span></div>
@@ -1243,10 +1302,20 @@ function readyHTML(k){
     </div>
   </div>`;
 }
+function openTrainAnyway(){
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Rest day</div>
+      <h2 class="disp" style="font-size:34px;margin-top:4px">Train anyway</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:10px">Pick a session from the week to do today.</p>
+    ${DAY_ORDER.map(id=>{const dd=P[id];return `<button class="listrow" data-act="start-pick" data-day="${id}">
+      <div style="min-width:0"><div class="nm">${esc(dd.title)}</div><div class="sub">${esc(dd.subtitle)} · ${esc(dd.duration)}</div></div>
+      <span class="chev">›</span></button>`}).join('')}
+    <div style="height:8px"></div>`);
+}
 
 function activeHTML(k,sess){
   const d=P[sess.dayId];
-  const resolved=blocksForDay(sess.dayId);
+  const resolved=sessionBlocks(sess);
   const idx=currentIdx(sess);
   const finished=idx<0;
   const b=finished?null:resolved[idx];
@@ -1273,7 +1342,7 @@ function activeHTML(k,sess){
     ${todayTopHTML(sess)}
     <div class="station station--live">
       <div class="station-ghost">${pad2(idx+1)}</div>
-      <div class="kicker">Station ${pad2(idx+1)} of ${pad2(d.blocks.length)} · set ${Math.min(doneCount(sess,b.ex)+1,b.sets)} of ${b.sets}</div>
+      <div class="kicker">Station ${pad2(idx+1)} of ${pad2(resolved.length)} · set ${Math.min(doneCount(sess,b.ex)+1,b.sets)} of ${b.sets}</div>
       <h1>${esc(e.name)}</h1>
       <div class="station-meta">
         <span class="tag tag--sig">${b.sets} × ${esc(b.reps)}</span>
@@ -1308,10 +1377,10 @@ function logHTML(k,sess,b){
   const ent=ensureSets(sess,sess.dayId,b.ex);
   const done=ent.sets.map((s,i)=>({s,i})).filter(x=>x.s.done);
   if(!done.length) return `<div class="logger"><div class="tiny muted" style="padding-bottom:6px">No sets on this one yet.</div></div>`;
-  const u=S.profile.units;
+  const u=S.profile.units, band=isBandEx(b.ex);
   const rows=done.map(({s,i})=>`<div class="setdone">
       <span class="i"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="stroke:var(--signal);stroke-width:3.4;fill:none;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12.5l5.2 5.2L20 6.5"/></svg></span>
-      <span class="v">${esc(s.w||'BW')}${s.w?` <span style="font-size:11px;color:var(--muted)">${u}</span>`:''} × ${esc(s.r)}</span>
+      <span class="v">${esc(s.w||(band?'—':'BW'))}${s.w&&!band?` <span style="font-size:11px;color:var(--muted)">${u}</span>`:''} × ${esc(s.r)}</span>
       <span class="t">set ${pad2(i+1)}</span>
       <button class="undo" data-act="undo-set" data-ex="${b.ex}" data-i="${i}">undo</button>
     </div>`).join('');
@@ -1326,10 +1395,14 @@ function draftFor(sess,exId){
   sess._draft=sess._draft||{};
   if(sess._draft[exId]) return sess._draft[exId];
   const e=entryFor(sess,exId);
+  const band=isBandEx(exId);
   const lastDone=[...e.sets].reverse().find(s=>s.done);
-  if(lastDone) return (sess._draft[exId]={w:lastDone.w||'',r:lastDone.r||''});
+  if(lastDone){
+    const w0=lastDone.w||'';
+    return (sess._draft[exId]={w:band?(BAND_COLORS.includes(w0)?w0:BAND_COLORS[0]):w0,r:lastDone.r||''});
+  }
   const sg=suggest(exId,todayKey());
-  return (sess._draft[exId]={w:sg.today!=null?String(sg.today):'',r:String(sg.lo)});
+  return (sess._draft[exId]={w:band?BAND_COLORS[0]:(sg.today!=null?String(sg.today):''),r:String(sg.lo)});
 }
 
 function doneHTML(k,sess){
@@ -1478,7 +1551,7 @@ function viewProgress(){
       <div class="head"><h2>Best set</h2><span class="tiny muted">per movement</span></div>
       ${prs.length?prs.map(({e,b})=>`<div class="prrow">
         <div><div class="nm">${esc(e.name)}</div><div class="sub">${b.at?esc(dayName(b.at)):''}</div></div>
-        <div class="val">${b.w?esc(String(b.w))+'<span style="font-size:10px;color:var(--muted)">'+S.profile.units+'</span> × ':''}${esc(String(b.r))}</div>
+        <div class="val">${b.w?esc(String(b.w))+'<span style="font-size:10px;color:var(--muted)">'+S.profile.units+'</span> × ':''}${(!b.w&&isBandEx(e.id)&&b.label)?esc(String(b.label))+' × ':''}${esc(String(b.r))}</div>
       </div>`).join(''):`<div class="empty">No sets logged yet.</div>`}
     </div>
     <div class="panel sect">
@@ -1526,8 +1599,12 @@ function viewYou(){
       <div class="head"><h2>Display</h2></div>
       <div class="listrow"><div><div class="nm">Light mode</div><div class="sub">Light background, dark text.</div></div>
         <button class="toggle" role="switch" aria-checked="${!dark}" data-act="theme" aria-label="Light mode"></button></div>
-      <div class="listrow"><div><div class="nm">Top section</div><div class="sub">What sits above Today: photo, note, countdown, streak or music.</div></div>
+      <div class="listrow"><div><div class="nm">Today header</div><div class="sub">A photo, note, countdown or streak above the session.</div></div>
         <button class="btn btn--sm" data-act="top-open">Change</button></div>
+      <div class="listrow" style="border-bottom:0;padding-bottom:4px"><div><div class="nm">Accent colour</div><div class="sub">Used for buttons, highlights and the active tab.</div></div></div>
+      <div class="swatches" role="group" aria-label="Accent colour">
+        ${ACCENTS.map(a=>`<button class="swatch" data-act="accent" data-a="${a.id}" aria-pressed="${(document.documentElement.dataset.accent||'ember')===a.id}" style="--sw:${a.sw}"><i></i><span>${a.name}</span></button>`).join('')}
+      </div>
     </div>
     <div class="panel sect">
       <div class="head"><h2>Where the log lives</h2><span class="tiny muted">${store.mode==='folder'?'your folder':'this device'}</span></div>
@@ -1663,9 +1740,12 @@ function openSummary(k){
     const e=s.entries[b.ex];
     const sets=e?e.sets.filter(x=>x.done):[];
     if(!sets.length) return '';
-    return `<div class="prrow"><div><div class="nm">${esc((EX[b.ex]||ST[b.ex]||{name:b.ex}).name)}</div>
-      <div class="sub">${sets.map(x=>`${x.w||'BW'}×${x.r}`).join(' · ')}</div></div>
-      <div class="val">${sets.length}<span style="font-size:10px;color:var(--muted)"> sets</span></div></div>`;
+    return `<div class="swipe-row" data-swipe-row>
+      <button class="swipe-del" data-act="delete-movement" data-key="${k}" data-ex="${b.ex}" aria-label="Remove movement">Delete</button>
+      <div class="prrow swiper"><div style="min-width:0"><div class="nm">${esc((EX[b.ex]||ST[b.ex]||{name:b.ex}).name)}</div>
+      <div class="sub">${sets.map(x=>`${esc(x.w||'BW')}×${esc(x.r)}`).join(' · ')}</div></div>
+      <div class="val">${sets.length}<span style="font-size:10px;color:var(--muted)"> sets</span></div></div>
+    </div>`;
   }).join('');
   const tot=sessionTotals(s);
   openSheet(`<div class="sheet-hd"><div><div class="kicker">${esc(dayName(k))}</div>
@@ -1692,7 +1772,33 @@ function currentBlock(sess){
   if(!sess||sess.endedAt||!sess.startedAt) return null;
   const i=currentIdx(sess);
   if(i<0) return null;
-  return blocksForDay(sess.dayId)[i]||null;
+  return sessionBlocks(sess)[i]||null;
+}
+function measureChrome(){
+  const dk=$('dock');
+  let h=0;
+  try{ if(dk&&dk.classList.contains('on')) h=Math.max(0,Math.round(dk.getBoundingClientRect().height)); }catch(e){}
+  document.documentElement.style.setProperty('--dockh',h+'px');
+}
+function weightCtlHTML(u){
+  return `<div class="stepper">
+      <div class="lab">Weight <span style="opacity:.6">${esc(u)}</span></div>
+      <div class="ctl">
+        <button class="stepbtn" data-act="step" data-f="w" data-d="-1" aria-label="Less weight">−</button>
+        <input id="inW" type="text" inputmode="decimal" value="" data-act="type" data-f="w" aria-label="Weight in ${esc(u)}">
+        <button class="stepbtn" data-act="step" data-f="w" data-d="1" aria-label="More weight">+</button>
+      </div>
+    </div>`;
+}
+function bandCtlHTML(){
+  return `<div class="stepper">
+      <div class="lab">Band</div>
+      <div class="ctl">
+        <button class="stepbtn" data-act="step" data-f="w" data-d="-1" aria-label="Lighter band">−</button>
+        <span class="bandpill" id="bandPill"><i></i><b id="bandName">—</b></span>
+        <button class="stepbtn" data-act="step" data-f="w" data-d="1" aria-label="Heavier band">+</button>
+      </div>
+    </div>`;
 }
 function syncDock(){
   const dock=$('dock');
@@ -1702,18 +1808,20 @@ function syncDock(){
   if(!b){
     if(dock.innerHTML) dock.innerHTML='';
     dock.classList.remove('on'); document.body.classList.remove('hasdock');
+    measureChrome();
     return;
   }
   const ent=ensureSets(sess,sess.dayId,b.ex);
   const doneN=ent.sets.filter(s=>s.done).length;
   const d=draftFor(sess,b.ex), u=S.profile.units;
   const cond=!!b.cond;
+  const band=isBandEx(b.ex);
 
   // Rebuild when the station changes OR the mode flips; otherwise just repaint values, so
   // focus and caret survive a re-render while someone is typing a number.
-  const same=dock.dataset.ex===b.ex&&dock.dataset.cond===String(cond);
+  const same=dock.dataset.ex===b.ex&&dock.dataset.cond===String(cond)&&dock.dataset.band===String(band);
   if(!same){
-    dock.dataset.ex=b.ex; dock.dataset.cond=String(cond);
+    dock.dataset.ex=b.ex; dock.dataset.cond=String(cond); dock.dataset.band=String(band);
     const exn2=(EX[b.ex]||ST[b.ex]||{name:b.ex}).name;
     dock.innerHTML=cond?`
       <div class="dock-hd">
@@ -1748,14 +1856,7 @@ function syncDock(){
         <button class="dock-fold" data-act="dock-fold" aria-expanded="true" aria-label="Collapse logger"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button>
       </div>
       <div class="steppers">
-        <div class="stepper">
-          <div class="lab">Weight <span style="opacity:.6">${esc(u)}</span></div>
-          <div class="ctl">
-            <button class="stepbtn" data-act="step" data-f="w" data-d="-1" aria-label="Less weight">−</button>
-            <input id="inW" type="text" inputmode="decimal" value="" data-act="type" data-f="w" aria-label="Weight in ${esc(u)}">
-            <button class="stepbtn" data-act="step" data-f="w" data-d="1" aria-label="More weight">+</button>
-          </div>
-        </div>
+        ${band?bandCtlHTML():weightCtlHTML(u)}
         <div class="stepper">
           <div class="lab">Reps</div>
           <div class="ctl">
@@ -1768,17 +1869,19 @@ function syncDock(){
       <button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`;
   }
   const iw=$('inW'), ir=$('inR'), lb=dock.querySelector('.logbtn');
-  if(iw&&document.activeElement!==iw) iw.value=d.w;
+  if(band){ const bn=$('bandName'); if(bn) bn.textContent=String(d.w||'—'); const bp=$('bandPill'); if(bp) bp.style.setProperty('--bc',BAND_HEX[d.w]||'var(--muted)'); }
+  else if(iw&&document.activeElement!==iw) iw.value=d.w;
   if(ir&&document.activeElement!==ir) ir.value=cond?String(parseFloat(d.r)||''):d.r;
   const setN=Math.min(doneN+1,b.sets);
   const sub=dock.querySelector('[data-role="subset"]');
-  if(sub) sub.textContent=cond?`Set ${setN} of ${b.sets} · ${esc(String((b||{}).reps||''))}`:`Set ${setN} of ${b.sets} · ${u}`;
+  if(sub) sub.textContent=cond?`Set ${setN} of ${b.sets} · ${esc(String((b||{}).reps||''))}`:(band?`Set ${setN} of ${b.sets} · band`:`Set ${setN} of ${b.sets} · ${u}`);
   if(lb) lb.textContent=cond?`Done ${setN} of ${b.sets}`:`Log set ${setN} of ${b.sets}`;
   const mini=dock.classList.contains('mini');
   const fold=dock.querySelector('.dock-fold');
   if(fold){ fold.setAttribute('aria-expanded',mini?'false':'true'); fold.setAttribute('aria-label',mini?'Expand logger':'Collapse logger'); }
   dock.classList.add('on'); document.body.classList.add('hasdock');
   document.body.classList.toggle('dockmini',mini);
+  measureChrome();
 }
 
 /* ---------------- render ---------------- */
@@ -1834,7 +1937,7 @@ document.addEventListener('click',ev=>{
     case 'top-done': { closeSheet(); render(); break; }
     case 'top-type': {
       const ty=el.dataset.t;
-      S.top=Object.assign({type:'none',text:'',title:'',date:'',photo:'',music:''},S.top||{},{type:ty});
+      S.top=Object.assign({type:'none',text:'',title:'',date:'',photo:''},S.top||{},{type:ty});
       save(); openTop(); render();
       break;
     }
@@ -1845,6 +1948,7 @@ document.addEventListener('click',ev=>{
     }
     case 'rest-dismiss': {
       const r=document.getElementById('restDone'); if(r) r.remove();
+      if(S.timer&&S.timer.done){ S.timer=null; save(); }
       break;
     }
     case 'del-session': {
@@ -1855,6 +1959,39 @@ document.addEventListener('click',ev=>{
       closeSheet(); save(); render(); toast('Session deleted.');
       break;
     }
+    case 'train-anyway': { openTrainAnyway(); break; }
+    case 'start-pick': {
+      const dayId=el.dataset.day;
+      const s=getSession(k,true,dayId); if(!s) break;
+      s.dayId=dayId; s.startedAt=Date.now(); s.endedAt=null; s.pausedMs=0; s.pausedAt=null;
+      autoSubstitute(s);
+      closeSheet(); save(); render();
+      toast('Clock is running.');
+      break;
+    }
+    case 'remove-movement': {
+      const dayId=(S.sessions[k]&&S.sessions[k].dayId)||dayForDate(k)||'A';
+      const s=getSession(k,true,dayId); if(!s) break;
+      s.removed=s.removed||[];
+      const ex=el.dataset.ex;
+      if(ex&&!s.removed.includes(ex)) s.removed.push(ex);
+      save(); render(); toast('Removed for today.');
+      break;
+    }
+    case 'restore-removed': {
+      const s=S.sessions[k]; if(!s) break;
+      s.removed=[]; save(); render();
+      break;
+    }
+    case 'delete-movement': {
+      const key=el.dataset.key, ex=el.dataset.ex;
+      const s=S.sessions[key]; if(!s||!s.entries||!s.entries[ex]) break;
+      if(!confirm('Remove this movement from the session?')) break;
+      delete s.entries[ex];
+      save(); render(); openSummary(key); toast('Movement removed.');
+      break;
+    }
+    case 'accent': { setAccent(el.dataset.a); render(); break; }
     case 'lib-tab': LIB.tab=el.dataset.t; paintLibFull(); break;
     case 'lib-muscle': LIB.muscle=el.dataset.m; paintLibFull(); break;
     case 'lib-near': LIB.near=!LIB.near; paintLibFull(); break;
@@ -1966,6 +2103,14 @@ document.addEventListener('click',ev=>{
       const b=currentBlock(sess); if(!b) break;
       const cond0=!!b.cond;
       const d=draftFor(sess,b.ex), f=el.dataset.f, dir=+el.dataset.d;
+      if(isBandEx(b.ex)&&f==='w'){
+        let i=BAND_COLORS.indexOf(d.w); if(i<0) i=(dir>0?-1:0);
+        d.w=BAND_COLORS[(i+dir+BAND_COLORS.length)%BAND_COLORS.length];
+        save();
+        const bn=$('bandName'); if(bn) bn.textContent=d.w;
+        const bp=$('bandPill'); if(bp) bp.style.setProperty('--bc',BAND_HEX[d.w]||'var(--muted)');
+        break;
+      }
       const stepW=S.profile.units==='kg'?2.5:5;
       let v=parseFloat(d[f])||0;
       v=f==='w'?Math.max(0,v+dir*stepW):Math.max(0,v+dir);
@@ -1996,16 +2141,18 @@ document.addEventListener('click',ev=>{
       }
       const wnum=parseFloat(d.w);
       if(!(r>0)){ toast('Add the reps you did.'); break; }
+      const band=isBandEx(exId);
+      if(band&&!BAND_COLORS.includes(d.w)) d.w=BAND_COLORS[0];
       const ent=ensureSets(sess,sess.dayId,exId);
       const i=ent.sets.findIndex(s=>!s.done); if(i<0) break;
-      ent.sets[i]={w:wnum>0?String(wnum):'',r:String(Math.round(r)),done:true};
+      ent.sets[i]={w:band?d.w:(wnum>0?String(wnum):''),r:String(Math.round(r)),done:true};
       delete sess._draft[exId];
       startRest(b.rest||S.settings.rest);
       save();
       const still=ent.sets.some(s=>!s.done);
       render();
       buzz(20);
-      toast(wnum>0?`Set ${i+1} · ${wnum} ${S.profile.units} × ${Math.round(r)}`:`Set ${i+1} · ${Math.round(r)} reps`);
+      toast(band?`Set ${i+1} · ${d.w} × ${Math.round(r)}`:(wnum>0?`Set ${i+1} · ${wnum} ${S.profile.units} × ${Math.round(r)}`:`Set ${i+1} · ${Math.round(r)} reps`));
       break;
     }
     case 'dock-fold': {
@@ -2014,6 +2161,7 @@ document.addEventListener('click',ev=>{
       document.body.classList.toggle('dockmini',m);
       const f=dk.querySelector('.dock-fold');
       if(f){ f.setAttribute('aria-expanded',m?'false':'true'); f.setAttribute('aria-label',m?'Expand logger':'Collapse logger'); }
+      measureChrome();
       buzz(8);
       break;
     }
@@ -2137,7 +2285,6 @@ document.addEventListener('input',ev=>{
   if(S&&S.top){
     if(el.id==='topText'){ S.top.text=el.value; save(); }
     if(el.id==='topTitle'){ S.top.title=el.value; save(); }
-    if(el.id==='topMusic'){ S.top.music=el.value; save(); }
   }
 });
 
@@ -2433,6 +2580,16 @@ function showRestDone(){
   try{ if(navigator.vibrate) navigator.vibrate([60,80,60]); }catch(e){}
   toast(msg+(sub?' · '+sub:''));
 }
+function resumeTimer(){
+  if(!S.timer) return;
+  if(S.timer.done){
+    const sess=S.sessions[todayKey()];
+    if(sess&&sess.startedAt&&!sess.endedAt) showRestDone();
+    else { S.timer=null; save(); }
+    return;
+  }
+  tickRest();
+}
 function tickRest(){
   clearInterval(REST_TICK);
   const paint=()=>{
@@ -2441,7 +2598,9 @@ function tickRest(){
     if(!t){ if(el) el.remove(); clearInterval(REST_TICK); return; }
     if(t.ends<Date.now()){
       if(el) el.remove();
-      S.timer=null; clearInterval(REST_TICK);
+      S.timer={done:true,ends:Date.now()};
+      save();
+      clearInterval(REST_TICK);
       showRestDone();
       return;
     }
@@ -2476,6 +2635,7 @@ function autoSubstitute(sess){
 
 /* ---------------- boot ---------------- */
 load();
+try{ setAccent(localStorage.getItem('surge.accent')||'ember'); }catch(e){ setAccent('ember'); }
 const m=document.querySelector('meta[name="theme-color"]');
 if(m) m.content=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||'#0A0A0C';
 if(!location.hash) location.hash='#/today';
@@ -2484,6 +2644,8 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render()
 hydrateStore();
 render();
 maybeDesktopGate();
+resumeTimer();
+window.addEventListener('resize',measureChrome);
 </script>
 
 
