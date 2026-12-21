@@ -500,6 +500,101 @@ textarea.topfield{resize:vertical;min-height:76px}
 .deskgate-in{max-width:420px;display:flex;flex-direction:column;gap:14px}
 .deskgate-in h1{font-size:clamp(38px,6vw,58px);line-height:.94;margin:6px 0 0}
 .deskgate-in .btn{align-self:flex-start;padding:0 18px;margin-top:6px}
+
+
+/* =====================================================================
+   DESIGN LAYER 2 — cards, spacing, disclosure, skeletons, tour
+   ===================================================================== */
+:root{--ink:#08080B;--floor:#0D0D12;--panel:#121217;--panel2:#191922;--line:#1F1F29;--line2:#2E2E3A;--r:12px}
+html[data-theme="light"]{--ink:#F1EEE6;--floor:#E7E2D6;--panel:#FCFAF5;--panel2:#F2EEE5;--line:#E2DCCF;--line2:#CEC7B6}
+body{background:radial-gradient(120% 60% at 50% -10%, color-mix(in srgb,var(--panel2) 70%,transparent), transparent 62%), var(--ink)}
+#view{padding:0 0 calc(var(--tabh) + var(--safe-b) + 28px)}
+body.hasdock #view,body.hasdock.dockmini #view{padding-bottom:calc(var(--tabh) + var(--safe-b) + var(--dockh,0px) + 28px)}
+
+.panel{background:var(--panel);border-top:0}
+.panel+.panel{border-top:0}
+.panel.sect{margin:12px 14px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.sect--tight{padding:14px 16px}
+.head{margin-bottom:12px;align-items:center}
+.head h2{font-size:11.5px;letter-spacing:.16em;color:var(--muted)}
+.topbar{padding-bottom:8px}
+.wordmark{font-size:18px;letter-spacing:.16em}
+
+#view .station{margin:12px 14px 0;padding:20px 16px 16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,var(--panel2),var(--panel));overflow:hidden}
+#view .station--live{padding:16px 16px 14px}
+.station h1{font-size:clamp(29px,8.6vw,40px);margin:8px 0 12px;max-width:14ch}
+.station--live h1{font-size:clamp(23px,7vw,32px);margin:4px 0 10px}
+.station-ghost{font-size:118px;top:-20px;right:0;opacity:.035}
+.station-meta{gap:7px}
+.tag{border-radius:8px;padding:5px 9px;font-size:9.5px;letter-spacing:.09em;background:transparent}
+button.tag{padding:8px 11px}
+.tag--sig{color:var(--signal);border-color:color-mix(in srgb,var(--signal) 50%,transparent);background:color-mix(in srgb,var(--signal) 10%,transparent)}
+
+.disc{margin:0}
+.disc summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer}
+.disc summary::-webkit-details-marker{display:none}
+.disc summary b{font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:11.5px;letter-spacing:.16em;color:var(--muted)}
+.disc summary i{display:block;font-style:normal;font-size:11.5px;color:var(--muted);margin-top:3px;letter-spacing:.01em}
+.disc-chev{flex:0 0 auto;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s var(--ease)}
+.disc[open] .disc-chev{transform:rotate(180deg)}
+.disc-body{padding-top:6px}
+.disc--flat{border-top:1px solid var(--line);padding-top:6px}
+.disc--flat summary b{font-size:11.5px;letter-spacing:.14em;color:var(--muted)}
+
+.moverow{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--line)}
+.moverow:last-child{border-bottom:0}
+.moverow .listrow{flex:1 1 auto;border-bottom:0;padding:15px 0;min-height:56px}
+.moveset{font-weight:700;font-size:12px;color:var(--muted);flex:0 0 auto;white-space:nowrap;margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums}
+.moverow-x{flex:0 0 auto;width:44px;height:44px;display:grid;place-items:center;color:var(--muted);font-size:20px;line-height:1}
+.moverow-x:active{color:var(--signal)}
+
+.station-actions{display:flex;gap:8px;margin:12px 14px 0}
+.station-actions .btn{flex:1 1 0;height:44px;border-radius:10px}
+.tempo{margin:12px 14px 0;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.tempo>div{padding:12px 12px 12px}
+.tempo>div+div{border-left:1px solid var(--line)}
+.tempo .now{background:var(--panel2)}
+.tempo .v{font-size:24px}
+.tempo .d{font-size:10px}
+.logger{margin:12px 14px 0;padding:14px 16px 10px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.logger .head{margin-bottom:2px}
+.setdone{border-bottom:1px solid var(--line);padding:9px 0}
+.setdone:last-child{border-bottom:0}
+.pbar{height:4px;border-radius:99px;background:var(--panel2);overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--signal);border-radius:99px;transition:width .4s var(--ease)}
+
+.kpis{margin:12px 14px 0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--line);gap:1px;border-bottom:0}
+.kpi{background:var(--panel);padding:16px}
+.kpi .v{font-size:34px}
+.kpi .k{font-size:10px;letter-spacing:.12em}
+.bars{margin-top:6px}
+.prrow{border-bottom:1px solid var(--line)}
+.prrow:last-child{border-bottom:0}
+.units2 .btn[aria-pressed="true"]{background:var(--chalk);color:var(--ink);border-color:var(--chalk)}
+.swatches{padding-top:2px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+
+/* skeleton shimmer for anything loaded over the network */
+.skel{position:relative;overflow:hidden;background:var(--panel2)!important}
+.skel::after{content:"";position:absolute;inset:0;z-index:3;transform:translateX(-100%);background:linear-gradient(100deg,transparent 20%,color-mix(in srgb,var(--chalk) 9%,transparent) 50%,transparent 80%);animation:skel 1.25s linear infinite;pointer-events:none}
+@keyframes skel{100%{transform:translateX(100%)}}
+.ph-img,.thumb-img{opacity:0;transition:opacity .28s var(--ease)}
+.ph-img.ld,.thumb-img.ld{opacity:1}
+.thumb-vid>img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb-vid iframe{width:100%;height:100%;border:0;display:block}
+
+.topslot--ghost{flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;padding:12px 14px!important}
+.ghost-plus{flex:0 0 auto;width:24px;height:24px;border:1px solid var(--line2);border-radius:50%;display:grid;place-items:center;font-size:16px;line-height:1;color:var(--muted);font-weight:500}
+
+/* app tour */
+.tour{position:fixed;inset:0;z-index:600}
+.tour-hole{position:fixed;border:2px solid var(--signal);border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.66);pointer-events:none;transition:left .25s var(--ease),top .25s var(--ease),width .25s var(--ease),height .25s var(--ease)}
+.tour-card{position:fixed;z-index:601;background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:16px;box-shadow:0 24px 60px -20px #000}
+.tour-step{font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--signal)}
+.tour-title{display:block;font-family:var(--disp);font-weight:900;text-transform:uppercase;font-size:24px;line-height:.95;margin-top:6px;letter-spacing:.01em}
+.tour-text{font-size:13px;line-height:1.5;color:var(--muted);margin-top:8px}
+.tour-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.tour-actions .btn{height:42px}
+html.touring{overscroll-behavior:none}
 </style>
 </head>
 <body>
@@ -973,6 +1068,7 @@ function suggest(exId,dayKey){
    ===================================================================== */
 const $=id=>document.getElementById(id);
 let LIB={tab:'lift',q:'',muscle:'',near:false};
+let EQUIP_OPEN=false, STORE_OPEN=false;
 let REST_TICK=null;
 const ACCENTS=[
   {id:'ember',name:'Ember',sw:'#FF5A1F'},
@@ -1066,7 +1162,7 @@ function weekTotals(){
 function topSlotHTML(){
   const t=(S&&S.top)||{type:'none'};
   const edit=`<button class="topslot-edit" data-act="top-open" aria-label="Change header">${t.type==='none'?'Add':'Change'}</button>`;
-  const ghost=`<button class="topslot topslot--ghost" data-act="top-open"><span class="kicker">Header</span><span class="tiny muted">Add a photo, note, countdown or streak</span></button>`;
+  const ghost=`<button class="topslot topslot--ghost" data-act="top-open"><span class="ghost-plus" aria-hidden="true">+</span><span class="tiny muted">Add a header: photo, note, countdown or streak</span></button>`;
 
   if(t.type==='photo'&&t.photo){
     return `<section class="topslot topslot--photo" aria-label="Header photo"><img src="${t.photo}" alt="">${edit}</section>`;
@@ -1276,29 +1372,36 @@ function readyHTML(k){
       <div class="station-ghost">${pad2(DAY_ORDER.indexOf(dayId)+1)}</div>
       <div class="kicker">Today · ${esc(d.duration)}</div>
       <h1>${esc(d.title)}</h1>
-      <div class="small muted" style="max-width:44ch">${esc(d.purpose)}</div>
-      <div class="station-meta" style="margin-top:12px">${blocks.length} movements <span class="tag">${d.kind==='strength'?'Strength':'Recovery'}</span></div>
-      <button class="btn btn--primary btn--block" style="margin-top:18px;height:56px" data-act="start" data-day="${dayId}">
+      <div class="station-meta">
+        <span class="tag">${blocks.length} movements</span>
+        <span class="tag ${d.kind==='strength'?'tag--sig':''}">${d.kind==='strength'?'Strength':'Recovery'}</span>
+      </div>
+      <button class="btn btn--primary btn--block" style="margin-top:16px;height:56px" data-act="start" data-day="${dayId}">
         Start ${esc(d.title)}
       </button>
+      <details class="disc disc--flat" style="margin-top:12px">
+        <summary><span><b>About this session</b></span><svg class="disc-chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+        <p class="small muted" style="margin-top:8px">${esc(d.purpose)}</p>
+      </details>
     </div>
     <div class="panel sect">
       <div class="head"><h2>Today's movements</h2>${removedN?`<button class="tiny muted" data-act="restore-removed" style="text-decoration:underline">Restore removed</button>`:`<span class="tiny muted">${blocks.length} stations</span>`}</div>
-      ${blocks.map((b,i)=>{const e=EX[b.ex]||ST[b.ex];const label=stageLabel(b.baseEx);return `
+      ${blocks.map((b,i)=>{const e=EX[b.ex]||ST[b.ex];return `
         <div class="moverow">
-          <button class="listrow" data-act="open-ex" data-ex="${b.ex}">
-            <div style="min-width:0">
-              <div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div>
-              <div class="sub">${label.custom?esc(label.text):esc(label.full)} · ${b.sets} × ${esc(b.reps)}${b.note?' · '+esc(b.note):''}</div>
-            </div>
-            <span class="chev">›</span>
+          <button class="listrow move-main" data-act="open-ex" data-ex="${b.ex}">
+            <div style="min-width:0"><div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div></div>
+            <span class="moveset">${b.sets} × ${esc(b.reps)}</span>
           </button>
-          <button class="moverow-x" data-act="remove-movement" data-ex="${b.baseEx}" aria-label="Remove ${esc(e?e.name:'movement')} from today">×</button>
+          <button class="moverow-x" data-act="remove-movement" data-ex="${b.baseEx}" aria-label="Remove ${esc(e?e.name:'movement')} from today"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
         </div>`}).join('')}
     </div>
     <div class="panel sect">
-      <div class="head"><h2>Warm-up</h2><span class="tiny muted">5 min</span></div>
-      ${d.warmup.map(w=>`<div class="listrow" style="cursor:default"><div><div class="nm">${esc(w.name)}</div><div class="sub">${esc(w.detail)}</div></div></div>`).join('')}
+      <details class="disc">
+        <summary><span><b>Warm-up</b><i>5 minutes · ${d.warmup.length} moves</i></span><svg class="disc-chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+        <div class="disc-body">
+          ${d.warmup.map(w=>`<div class="listrow" style="cursor:default"><div><div class="nm" style="font-weight:600;font-size:13px">${esc(w.name)}</div><div class="sub">${esc(w.detail)}</div></div></div>`).join('')}
+        </div>
+      </details>
     </div>
   </div>`;
 }
@@ -1328,8 +1431,8 @@ function activeHTML(k,sess){
       <div class="station">
         <div class="station-ghost">OK</div>
         <div class="kicker">Finished</div>
-        <h1>Every set logged.</h1>
-        <p class="small muted" style="margin-top:8px">${tot.done} sets in ${fmtDur(elapsed(sess))}. Saved.</p>
+        <h1>Session complete.</h1>
+        <div class="station-meta"><span class="tag">${tot.done} sets</span><span class="tag">${fmtDur(elapsed(sess))}</span></div>
         <div class="grid2" style="margin-top:18px">
           <button class="btn btn--primary" data-act="finish" data-key="${k}">Finish</button>
           <button class="btn btn--ghost" data-act="summary" data-key="${k}">Review</button>
@@ -1338,6 +1441,7 @@ function activeHTML(k,sess){
     </div>`;
   }
 
+  const customName=(b.custom||b.customPreset)?(b.customPreset||'Custom'):'';
   return `<div class="fade">
     ${todayTopHTML(sess)}
     <div class="station station--live">
@@ -1346,28 +1450,22 @@ function activeHTML(k,sess){
       <h1>${esc(e.name)}</h1>
       <div class="station-meta">
         <span class="tag tag--sig">${b.sets} × ${esc(b.reps)}</span>
-        ${e.equipment&&e.equipment!=='None'?`<span class="tag">${esc(e.equipment)}</span>`:''}
-        <button class="tag" data-act="open-level" data-ex="${b.ex}" data-base="${b.baseEx}" style="cursor:pointer">Stage ${b.lvl} · ${bandFor(b.lvl).name} ›</button>
-        <button class="tag" data-act="open-ex" data-ex="${b.ex}" style="cursor:pointer">Watch how ›</button>
+        <button class="tag" data-act="open-level" data-ex="${b.ex}" data-base="${b.baseEx}" style="cursor:pointer">${customName?esc(customName):('Stage '+b.lvl)} ›</button>
+        <button class="tag" data-act="open-ex" data-ex="${b.ex}" style="cursor:pointer">Guide ›</button>
       </div>
-      ${b.custom||b.customPreset?`<div class="tiny muted" style="margin-top:8px">${esc(b.customPreset||'Custom')} · ${b.sets} × ${esc(b.reps)} · ${b.rest}s rest</div>`:''}
-      ${b.note?`<p class="tiny muted" style="margin-top:9px">${esc(b.note)}</p>`:''}
     </div>
     ${tempoHTML(b.ex,k)}
-    <div style="display:flex;gap:8px;padding:12px var(--pad) 4px">
-      <button class="btn btn--sm btn--ghost" style="flex:1" data-act="skip-ex" data-ex="${b.ex}">Skip</button>
-      <button class="btn btn--sm btn--ghost" style="flex:1" data-act="open-swap" data-ex="${b.ex}" data-base="${b.baseEx}">Swap</button>
-      <button class="btn btn--sm btn--ghost" style="flex:0 0 auto" data-act="pause" data-key="${k}">${sess.pausedAt?'Resume':'Pause'}</button>
+    <div class="station-actions">
+      <button class="btn btn--sm btn--ghost" data-act="skip-ex" data-ex="${b.ex}">Skip</button>
+      <button class="btn btn--sm btn--ghost" data-act="open-swap" data-ex="${b.ex}" data-base="${b.baseEx}">Swap</button>
+      <button class="btn btn--sm btn--ghost" data-act="pause" data-key="${k}">${sess.pausedAt?'Resume':'Pause'}</button>
     </div>
     ${logHTML(k,sess,b)}
     <div class="panel sect">
-      <div class="head"><h2>Progress</h2><span class="tiny muted">${tot.done}/${tot.total} sets · ${fmtDur(elapsed(sess))}</span></div>
-      <div style="height:3px;background:var(--line2);position:relative">
-        <div style="position:absolute;inset:0;width:${tot.pct}%;background:var(--signal);transition:width .4s var(--ease)"></div>
-      </div>
-      <div style="display:flex;justify-content:space-between;margin-top:12px">
+      <div class="head"><h2>Session</h2><span class="tiny muted">${tot.done}/${tot.total} sets · ${fmtDur(elapsed(sess))}</span></div>
+      <div class="pbar"><i style="width:${tot.pct}%"></i></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px">
         <button class="tiny muted" data-act="cancel" data-key="${k}">Cancel session</button>
-        <button class="tiny muted" data-act="pause" data-key="${k}">${sess.pausedAt?'Resume':'Pause'}</button>
       </div>
     </div>
   </div>`;
@@ -1376,7 +1474,7 @@ function activeHTML(k,sess){
 function logHTML(k,sess,b){
   const ent=ensureSets(sess,sess.dayId,b.ex);
   const done=ent.sets.map((s,i)=>({s,i})).filter(x=>x.s.done);
-  if(!done.length) return `<div class="logger"><div class="tiny muted" style="padding-bottom:6px">No sets on this one yet.</div></div>`;
+  if(!done.length) return '';
   const u=S.profile.units, band=isBandEx(b.ex);
   const rows=done.map(({s,i})=>`<div class="setdone">
       <span class="i"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="stroke:var(--signal);stroke-width:3.4;fill:none;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12.5l5.2 5.2L20 6.5"/></svg></span>
@@ -1387,7 +1485,6 @@ function logHTML(k,sess,b){
   return `<div class="logger">
     <div class="head" style="margin-bottom:2px"><h2>Logged</h2><span class="tiny muted">${done.length} of ${b.sets}</span></div>
     ${rows}
-    <div class="tiny muted" style="margin-top:10px">Leave two reps in the tank. Add load only when every rep looks the same.</div>
   </div>`;
 }
 
@@ -1479,7 +1576,7 @@ function libGridHTML(){
     return `<button class="libcard" data-act="open-ex" data-ex="${e.id}">
       <span class="idx">${pad2(i+1)}</span>
       <span class="lv-badge">${stageLabel(e.id).custom?esc(S.levels[e.id]&&S.levels[e.id].customPreset||'Custom'):('Stage '+lvState(e.id).lv)}</span>
-      <span class="ph"><img src="${th}" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${vid?vid.id:''}/hqdefault.jpg'"></span>
+      <span class="ph skel"><img class="ph-img" src="${th}" alt="" loading="lazy" decoding="async" draggable="false" onload="this.classList.add('ld');this.parentNode.classList.remove('skel')" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='https://i.ytimg.com/vi/${vid?vid.id:''}/hqdefault.jpg'}else{this.parentNode.classList.remove('skel')}"></span>
       <span class="tx"><span class="nm">${esc(e.name)}</span>
       <span class="mt2">${esc((e.primary||[]).slice(0,1).join(''))}</span></span>
     </button>`}).join('')}</div>
@@ -1526,22 +1623,21 @@ function viewProgress(){
     .sort((a,b)=>b.b.score-a.b.score).slice(0,8);
 
   return `<div class="fade">
-    <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding-top:calc(var(--safe-t) + 18px)">
+    <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding:calc(var(--safe-t) + 18px) var(--pad) 4px">
       <div class="wordmark">SURGE<i>.</i></div><div class="tiny muted">${keys.length?keys.length+' sessions':'no sessions yet'}</div>
     </div>
-    <div class="sect" style="padding-bottom:10px">
+    <div class="sect" style="padding:8px var(--pad) 4px">
       <div class="kicker">The record</div>
-      <h1 class="disp" style="font-size:clamp(38px,11vw,58px);margin-top:6px">${keys.length?esc(String(keys.length))+' sessions.<br>'+esc(String(sets))+' sets.':'Your numbers will live here.'}</h1>
-      <p class="small muted" style="margin-top:10px">${keys.length?'Only what you logged.':'Finish one session and this page fills in.'}</p>
+      <h1 class="disp" style="font-size:clamp(30px,9vw,42px);margin-top:6px">Progress</h1>
     </div>
     <div class="kpis">
-      <div class="kpi"><div class="v">${strength.length}<small>lifts</small></div><div class="k">Strength sessions</div></div>
-      <div class="kpi"><div class="v">${sets}<small>sets</small></div><div class="k">Sets completed</div></div>
-      <div class="kpi"><div class="v">${mins}<small>min</small></div><div class="k">Time trained</div></div>
-      <div class="kpi"><div class="v">${prs.length}<small>lifts</small></div><div class="k">Tracked bests</div></div>
+      <div class="kpi"><div class="v">${strength.length}</div><div class="k">Sessions</div></div>
+      <div class="kpi"><div class="v">${sets}</div><div class="k">Sets</div></div>
+      <div class="kpi"><div class="v">${mins}<small>min</small></div><div class="k">Time</div></div>
+      <div class="kpi"><div class="v">${prs.length}</div><div class="k">Best lifts</div></div>
     </div>
     <div class="panel sect">
-      <div class="head"><h2>Sets per week</h2><span class="tiny muted">last 8</span></div>
+      <div class="head"><h2>Sets per week</h2><span class="tiny muted">last 8 weeks</span></div>
       <div class="bars">
         ${weeks.map((w,i)=>`<div class="b" data-has="${w.n>0?1:0}" data-now="${i===7?1:0}" style="height:${Math.max(3,Math.round(w.n/peak*100))}%"><span>${esc(w.label)}</span></div>`).join('')}
       </div>
@@ -1571,66 +1667,73 @@ function viewProgress(){
 /* ---------------- you / settings ---------------- */
 function viewYou(){
   const dark=document.documentElement.dataset.theme!=='light';
+  const offN=EQUIP_LIST.filter(([k])=>S.equipment[k]===false).length;
+  const chev=`<svg class="disc-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
   return `<div class="fade">
-    <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding-top:calc(var(--safe-t) + 18px)">
-      <div class="wordmark">SURGE<i>.</i></div><div class="tiny muted">v2</div>
+    <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding:calc(var(--safe-t) + 18px) var(--pad) 4px">
+      <div class="wordmark">SURGE<i>.</i></div>
     </div>
-    <div class="sect" style="padding-bottom:6px">
+    <div class="sect" style="padding:8px var(--pad) 4px">
       <div class="kicker">Setup</div>
-      <h1 class="disp" style="font-size:clamp(36px,10vw,52px);margin-top:6px">Your setup.</h1>
-      <p class="small muted" style="margin-top:8px">Mark what this gym has. Anything missing gets a stand-in.</p>
+      <h1 class="disp" style="font-size:clamp(30px,9vw,42px);margin-top:6px">You</h1>
     </div>
     <div class="panel sect">
-      <div class="head"><h2>Units</h2></div>
-      <div class="units2" role="group" aria-label="Units">
-        <button class="btn" data-act="units" data-u="lb" aria-pressed="${S.profile.units==='lb'}">LB</button>
-        <button class="btn" data-act="units" data-u="kg" aria-pressed="${S.profile.units==='kg'}">KG</button>
-      </div>
-    </div>
-    <div class="panel sect">
-      <div class="head"><h2>Equipment</h2><span class="tiny muted">tap to toggle</span></div>
-      ${EQUIP_GROUPS.map(g=>`<div class="kicker" style="margin-top:16px;margin-bottom:2px">${esc(g.title)}</div>
-        ${g.items.map(([k,label])=>`<div class="listrow listrow--tight">
-          <div class="nm">${esc(label)}</div>
-          <button class="toggle" role="switch" aria-checked="${S.equipment[k]!==false}" data-act="equip" data-k="${k}" aria-label="${esc(label)}"></button>
-        </div>`).join('')}`).join('')}
-    </div>
-    <div class="panel sect">
-      <div class="head"><h2>Display</h2></div>
-      <div class="listrow"><div><div class="nm">Light mode</div><div class="sub">Light background, dark text.</div></div>
+      <div class="head"><h2>Preferences</h2></div>
+      <div class="listrow"><div><div class="nm">Units</div></div>
+        <div class="units2" role="group" aria-label="Units" style="flex:0 0 auto">
+          <button class="btn btn--sm" data-act="units" data-u="lb" aria-pressed="${S.profile.units==='lb'}">LB</button>
+          <button class="btn btn--sm" data-act="units" data-u="kg" aria-pressed="${S.profile.units==='kg'}">KG</button>
+        </div></div>
+      <div class="listrow"><div><div class="nm">Light mode</div></div>
         <button class="toggle" role="switch" aria-checked="${!dark}" data-act="theme" aria-label="Light mode"></button></div>
-      <div class="listrow"><div><div class="nm">Today header</div><div class="sub">A photo, note, countdown or streak above the session.</div></div>
-        <button class="btn btn--sm" data-act="top-open">Change</button></div>
-      <div class="listrow" style="border-bottom:0;padding-bottom:4px"><div><div class="nm">Accent colour</div><div class="sub">Used for buttons, highlights and the active tab.</div></div></div>
-      <div class="swatches" role="group" aria-label="Accent colour">
+      <div class="listrow" style="border-bottom:0;padding-bottom:2px"><div><div class="nm">Accent colour</div></div></div>
+      <div class="swatches" role="group" aria-label="Accent colour" style="padding-bottom:10px">
         ${ACCENTS.map(a=>`<button class="swatch" data-act="accent" data-a="${a.id}" aria-pressed="${(document.documentElement.dataset.accent||'ember')===a.id}" style="--sw:${a.sw}"><i></i><span>${a.name}</span></button>`).join('')}
       </div>
+      <div class="listrow"><div><div class="nm">Today header</div><div class="sub">Photo, note, countdown or streak.</div></div>
+        <button class="btn btn--sm" data-act="top-open">Change</button></div>
+      <div class="listrow" style="border-bottom:0"><div><div class="nm">App tour</div><div class="sub">How each screen works.</div></div>
+        <button class="btn btn--sm" data-act="tour-start">Open</button></div>
     </div>
     <div class="panel sect">
-      <div class="head"><h2>Where the log lives</h2><span class="tiny muted">${store.mode==='folder'?'your folder':'this device'}</span></div>
-      <div class="listrow"><div><div class="nm">On this device</div><div class="sub">Works offline. Browser storage is protected from routine cleanup when the browser allows it; a copy still matters if the whole browser is reset.</div></div>
-        <button class="btn btn--sm" data-act="store-device" aria-pressed="${store.mode==='device'}">${store.mode==='device'?'Current':'Use'}</button></div>
-      <div class="listrow"><div><div class="nm">My own folder ${store.folderName?'&middot; '+esc(store.folderName):''}</div><div class="sub">${folderSupported()?'Pick a folder in Drive, OneDrive, or iCloud. SURGE saves the log there automatically as <span style="white-space:nowrap">surge-log.json</span>, and restores it after a browser reset.':'This browser cannot pick a folder (Safari). Use Send a copy or Open a saved log instead.'}</div></div>
-        ${folderSupported()
-          ? `<button class="btn btn--sm" data-act="store-pick">${store.mode==='folder'?'Change':'Pick'}</button>`
-          : `<button class="btn btn--sm" data-act="export">Save</button>`}</div>
-      ${store.mode==='folder'&&store.handle?`<div class="listrow"><div><div class="nm">Sync now</div><div class="sub">Push the current log to that folder right now.</div></div>
-        <button class="btn btn--sm" data-act="store-write">Sync</button></div>`:''}
-      <div class="listrow"><div><div class="nm">Send a copy</div><div class="sub">Opens the share sheet or saves a JSON copy. Store it wherever you like.</div></div>
-        <button class="btn btn--sm" data-act="mail-backup">Send</button></div>
-      <div class="listrow"><div><div class="nm">Open a saved log</div><div class="sub">Restores sessions from a saved SURGE file.</div></div>
-        <label class="btn btn--sm" style="cursor:pointer">Open<input type="file" accept=".json,application/json" id="importFile" hidden></label></div>
-      ${store.mode==='folder'?`<div class="listrow"><div><div class="nm">Disconnect folder</div><div class="sub">Back to this device only. Nothing is deleted from the folder.</div></div>
-        <button class="btn btn--sm btn--ghost" data-act="store-forget">Disconnect</button></div>`:''}
-      <div class="listrow"><div><div class="nm">Keep this device protected</div><div class="sub">${storagePersisted()?'Protected storage is on for this browser.':'Protected storage is not confirmed in this browser yet.'}</div></div>
-        <button class="btn btn--sm btn--ghost" data-act="store-protect">Protect</button></div>
-      <div class="listrow"><div><div class="nm" style="color:var(--signal)">Reset everything</div><div class="sub">Deletes the whole log here. ${store.mode==='folder'?'Also clears the folder copy next save.':''}</div></div>
-        <button class="btn btn--sm btn--ghost" data-act="reset">Reset</button></div>
+      <details class="disc" id="equipDetails"${EQUIP_OPEN?' open':''}>
+        <summary><span><b>Equipment</b><i>${offN?offN+' off — missing gear gets a stand-in':'Everything on'}</i></span>${chev}</summary>
+        <div class="disc-body">
+          ${EQUIP_GROUPS.map(g=>`<div class="kicker" style="margin-top:16px;margin-bottom:2px">${esc(g.title)}</div>
+            ${g.items.map(([k,label])=>`<div class="listrow listrow--tight">
+              <div class="nm">${esc(label)}</div>
+              <button class="toggle" role="switch" aria-checked="${S.equipment[k]!==false}" data-act="equip" data-k="${k}" aria-label="${esc(label)}"></button>
+            </div>`).join('')}`).join('')}
+        </div>
+      </details>
     </div>
     <div class="panel sect">
-      <div class="note">SURGE is a log, not coaching. New to a lift? Have someone watch a set before adding weight. Stop if anything hurts.</div>
-      <div class="tiny muted" style="margin-top:14px">${store.mode==='folder'?'Your log is saved '+friendlyStoreName()+' after every change. After clearing site data, reopen SURGE and pick the same folder to restore it.':'The log lives in this browser. Clearing site data wipes it. Connect a folder above if you want it to survive a reset.'}</div>
+      <details class="disc" id="storeDetails"${STORE_OPEN?' open':''}>
+        <summary><span><b>Storage</b><i>${store.mode==='folder'?'Folder · '+esc(store.folderName||'selected'):'On this device'}</i></span>${chev}</summary>
+        <div class="disc-body">
+          <div class="listrow"><div><div class="nm">On this device</div><div class="sub">Saved in this browser. Clearing site data wipes it.</div></div>
+            <button class="btn btn--sm" data-act="store-device" aria-pressed="${store.mode==='device'}">${store.mode==='device'?'Current':'Use'}</button></div>
+          <div class="listrow"><div><div class="nm">My own folder ${store.folderName?'&middot; '+esc(store.folderName):''}</div><div class="sub">${folderSupported()?'Pick a folder in Drive, OneDrive or iCloud.':'Not available in this browser.'}</div></div>
+            ${folderSupported()
+              ? `<button class="btn btn--sm" data-act="store-pick">${store.mode==='folder'?'Change':'Pick'}</button>`
+              : `<button class="btn btn--sm" data-act="export">Save</button>`}</div>
+          ${store.mode==='folder'&&store.handle?`<div class="listrow"><div><div class="nm">Sync now</div></div>
+            <button class="btn btn--sm" data-act="store-write">Sync</button></div>`:''}
+          <div class="listrow"><div><div class="nm">Send a copy</div></div>
+            <button class="btn btn--sm" data-act="mail-backup">Send</button></div>
+          <div class="listrow"><div><div class="nm">Open a saved log</div></div>
+            <label class="btn btn--sm" style="cursor:pointer">Open<input type="file" accept=".json,application/json" id="importFile" hidden></label></div>
+          ${store.mode==='folder'?`<div class="listrow"><div><div class="nm">Disconnect folder</div></div>
+            <button class="btn btn--sm btn--ghost" data-act="store-forget">Disconnect</button></div>`:''}
+          <div class="listrow"><div><div class="nm">Protect from cleanup</div><div class="sub">${storagePersisted()?'On':'Not confirmed yet'}</div></div>
+            <button class="btn btn--sm btn--ghost" data-act="store-protect">Protect</button></div>
+          <div class="listrow" style="border-bottom:0"><div><div class="nm" style="color:var(--signal)">Reset everything</div></div>
+            <button class="btn btn--sm btn--ghost" data-act="reset">Reset</button></div>
+          <p class="tiny muted" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">${store.mode==='folder'?'Saved '+friendlyStoreName()+' after every change. Clearing site data? Reopen SURGE and pick the same folder to restore it.':'The log lives in this browser. Clearing site data wipes it — pick a folder above to keep a copy.'}</p>
+        </div>
+      </details>
     </div>
+    <div class="sect" style="padding-top:2px"><div class="note">SURGE is a log, not coaching. Stop if anything hurts.</div></div>
   </div>`;
 }
 
@@ -1642,7 +1745,8 @@ function stopVideos(root){
     try{ f.src='about:blank'; }catch(e){}
     if(box){
       const id=box.dataset.vid||'';
-      box.innerHTML=`<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" decoding="async" draggable="false"><button class="play" data-act="play-vid" data-vid="${id}" aria-label="Play video"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>`;
+      box.classList.add('skel');
+      box.innerHTML=`<img class="thumb-img" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" decoding="async" draggable="false" onload="this.classList.add('ld');this.closest('.thumb-vid').classList.remove('skel')" onerror="this.closest('.thumb-vid').classList.remove('skel')"><button class="play" data-act="play-vid" data-vid="${id}" aria-label="Play video"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>`;
     }
   });
 }
@@ -1670,7 +1774,10 @@ function closeSheet(){
 }
 $('scrim').addEventListener('click',closeSheet);
 document.addEventListener('keydown',ev=>{
-  if(ev.key==='Escape'&&$('sheet').classList.contains('on')) closeSheet();
+  if(ev.key==='Escape'){
+    if(tourEl){ endTour(); return; }
+    if($('sheet').classList.contains('on')) closeSheet();
+  }
 });
 function openExercise(id){
   const e=EX[id]||ST[id]; if(!e) return;
@@ -1688,10 +1795,11 @@ function openExercise(id){
       ${e.equipment&&e.equipment!=='None'?`<span class="tag">${esc(e.equipment)}</span>`:''}
       <button class="tag" data-act="open-level" data-ex="${id}" style="cursor:pointer">${esc(label.custom?(S.levels[id]&&S.levels[id].customPreset||'Custom'):('Stage '+lvState(id).lv+' · '+bandFor(lvState(id).lv).name))} ›</button>
     </div>
+    ${inPlan&&b&&b.note?`<p class="tiny muted" style="margin:0 0 12px">${esc(b.note)}</p>`:''}
     ${inPlan?tempoHTML(id,k):''}
     ${vids.map((v,i)=>`<div style="margin-top:14px">
-      <div class="thumb-vid" data-vid="${v.id}">
-        <img src="assets-v2/thumbs/${id}${vids.length>1&&i>0?'__'+(i+1):''}.jpg" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${v.id}/hqdefault.jpg'">
+      <div class="thumb-vid skel" data-vid="${v.id}">
+        <img class="thumb-img" src="assets-v2/thumbs/${id}${vids.length>1&&i>0?'__'+(i+1):''}.jpg" alt="" loading="lazy" decoding="async" draggable="false" onload="this.classList.add('ld');this.closest('.thumb-vid').classList.remove('skel')" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='https://i.ytimg.com/vi/${v.id}/hqdefault.jpg'}else{this.closest('.thumb-vid').classList.remove('skel')}">
         <button class="play" data-act="play-vid" data-vid="${v.id}" aria-label="Play video ${i+1}"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>
       </div>
       <div class="between" style="margin-top:7px">
@@ -1785,7 +1893,7 @@ function weightCtlHTML(u){
       <div class="lab">Weight <span style="opacity:.6">${esc(u)}</span></div>
       <div class="ctl">
         <button class="stepbtn" data-act="step" data-f="w" data-d="-1" aria-label="Less weight">−</button>
-        <input id="inW" type="text" inputmode="decimal" value="" data-act="type" data-f="w" aria-label="Weight in ${esc(u)}">
+        <input id="inW" type="text" inputmode="decimal" value="" data-act="type" data-f="w" aria-label="Weight in ${esc(u)}" placeholder="—">
         <button class="stepbtn" data-act="step" data-f="w" data-d="1" aria-label="More weight">+</button>
       </div>
     </div>`;
@@ -1807,7 +1915,8 @@ function syncDock(){
   const b=route()==='today'?currentBlock(sess):null;
   if(!b){
     if(dock.innerHTML) dock.innerHTML='';
-    dock.classList.remove('on'); document.body.classList.remove('hasdock');
+    dock.classList.remove('on','mini'); document.body.classList.remove('hasdock','dockmini');
+    dock.dataset.ex=''; dock.dataset.cond=''; dock.dataset.band='';
     measureChrome();
     return;
   }
@@ -1819,7 +1928,7 @@ function syncDock(){
 
   // Rebuild when the station changes OR the mode flips; otherwise just repaint values, so
   // focus and caret survive a re-render while someone is typing a number.
-  const same=dock.dataset.ex===b.ex&&dock.dataset.cond===String(cond)&&dock.dataset.band===String(band);
+  const same=!!dock.querySelector('.logbtn')&&dock.dataset.ex===b.ex&&dock.dataset.cond===String(cond)&&dock.dataset.band===String(band);
   if(!same){
     dock.dataset.ex=b.ex; dock.dataset.cond=String(cond); dock.dataset.band=String(band);
     const exn2=(EX[b.ex]||ST[b.ex]||{name:b.ex}).name;
@@ -1919,7 +2028,7 @@ document.addEventListener('click',ev=>{
 
   switch(act){
     case 'close-sheet': closeSheet(); break;
-    case 'begin': S.profile.onboarded=true; save(); render(); buzz(18); break;
+    case 'begin': S.profile.onboarded=true; save(); render(); buzz(18); if(!S.profile.tourDone) setTimeout(()=>startTour(),350); break;
     case 'units': S.profile.units=el.dataset.u; save(); render(); break;
     case 'theme': setTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); render(); break;
     case 'equip': {
@@ -1960,6 +2069,7 @@ document.addEventListener('click',ev=>{
       break;
     }
     case 'train-anyway': { openTrainAnyway(); break; }
+    case 'tour-start': { closeSheet(); startTour(); break; }
     case 'start-pick': {
       const dayId=el.dataset.day;
       const s=getSession(k,true,dayId); if(!s) break;
@@ -2073,7 +2183,8 @@ document.addEventListener('click',ev=>{
       const box=el.closest('.thumb-vid'), id=el.dataset.vid;
       if(!box||!id) break;
       stopVideos(document);
-      box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="Exercise video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer;autoplay;encrypted-media;gyroscope;picture-in-picture" allowfullscreen></iframe>`;
+      box.classList.add('skel');
+      box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="Exercise video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer;autoplay;encrypted-media;gyroscope;picture-in-picture" allowfullscreen onload="this.closest('.thumb-vid').classList.remove('skel')"></iframe>`;
       break;
     }
     case 'start': {
@@ -2631,6 +2742,78 @@ function autoSubstitute(sess){
   });
 }
 
+/* ---------------- app tour ---------------- */
+const TOUR_STEPS=[
+  {r:'today', sel:'.weekbar', t:'Your week', d:'Five days: three lifting days and two easier ones. Tap any day to jump to it, or open one you have finished.'},
+  {r:'today', sel:'.station', t:'Today', d:'The session for the day. Start opens the logger that stays at the bottom of the screen.'},
+  {r:'today', sel:'#view .panel.sect', t:'The movements', d:'Tap a row for its video and notes. The × removes it from today. The stage tag sets how hard it runs.'},
+  {r:'today', sel:'#tabbar', t:'The four tabs', d:'Today holds the session. Library has every lift and stretch. Progress keeps the numbers. You holds setup.'},
+  {r:'library', sel:'.libbar', t:'Library', d:'Lifts, stretches and short reads. Search by name or filter by muscle.'},
+  {r:'library', sel:'.libgrid', t:'Exercise cards', d:'The badge shows your stage for that lift. Open one for videos, steps, cues and mistakes.'},
+  {r:'progress', sel:'.kpis', t:'Progress', d:'Sessions, sets, time and best lifts. Swipe a history row left to delete it.'},
+  {r:'you', sel:'#view .panel.sect', t:'You', d:'Units, equipment, colours, storage and this tour. Everything is here whenever you need it.'}
+];
+let tourIdx=0, tourEl=null;
+function startTour(){
+  tourIdx=0; LIB.tab='lift'; LIB.q=''; LIB.muscle=''; LIB.near=false;
+  if(!tourEl){ tourEl=document.createElement('div'); tourEl.id='tour'; tourEl.className='tour'; document.body.appendChild(tourEl); }
+  document.documentElement.classList.add('touring');
+  showTourStep(0);
+}
+function endTour(){
+  if(tourEl){ tourEl.remove(); tourEl=null; }
+  document.documentElement.classList.remove('touring');
+  S.profile.tourDone=true; save();
+  render();
+}
+function showTourStep(i){
+  if(!TOUR_STEPS[i]){ endTour(); return; }
+  tourIdx=i;
+  const st=TOUR_STEPS[i];
+  if(route()!==st.r){ location.hash='#/'+st.r; }
+  render();
+  const target=document.querySelector(st.sel);
+  if(!target){ if(i+1<TOUR_STEPS.length) showTourStep(i+1); else endTour(); return; }
+  try{ target.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){ target.scrollIntoView(); }
+  setTimeout(()=>{ const t=document.querySelector(st.sel); if(t) paintTour(st,t); },280);
+  setTimeout(()=>{ const t=document.querySelector(st.sel); if(t) paintTour(st,t); },560);
+}
+function paintTour(st,target){
+  if(!tourEl) return;
+  const r=target.getBoundingClientRect();
+  const pad=6, vw=window.innerWidth, vh=window.innerHeight;
+  const hole={l:Math.max(8,r.left-pad),t:Math.max(8,r.top-pad),w:Math.min(vw-16,Math.max(40,r.width+pad*2)),h:Math.min(vh-16,Math.max(40,r.height+pad*2))};
+  if(hole.t+hole.h>vh-8) hole.h=Math.max(40,vh-8-hole.t);
+  const cardW=Math.min(340,vw-24);
+  const estH=172;
+  let top=hole.t+hole.h+14;
+  if(top+estH>vh-12) top=Math.max(12,hole.t-estH-14);
+  const left=Math.min(vw-cardW-12,Math.max(12,r.left));
+  tourEl.innerHTML=`<div class="tour-hole" style="left:${hole.l}px;top:${hole.t}px;width:${hole.w}px;height:${hole.h}px"></div>
+    <div class="tour-card" style="left:${left}px;top:${top}px;width:${cardW}px" role="dialog" aria-label="App tour">
+      <div class="tour-step">${tourIdx+1} / ${TOUR_STEPS.length}</div>
+      <b class="tour-title">${esc(st.t)}</b>
+      <p class="tour-text">${esc(st.d)}</p>
+      <div class="tour-actions">
+        ${tourIdx>0?`<button class="btn btn--sm btn--ghost" data-tour="back">Back</button>`:''}
+        <button class="btn btn--sm btn--ghost" data-tour="skip">Skip</button>
+        <button class="btn btn--sm btn--primary" data-tour="next">${tourIdx===TOUR_STEPS.length-1?'Done':'Next'}</button>
+      </div>
+    </div>`;
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-tour]'); if(!b) return;
+  const a=b.dataset.tour;
+  if(a==='next'){ if(tourIdx>=TOUR_STEPS.length-1) endTour(); else showTourStep(tourIdx+1); }
+  else if(a==='back') showTourStep(Math.max(0,tourIdx-1));
+  else endTour();
+});
+document.addEventListener('toggle',ev=>{
+  const id=ev.target&&ev.target.id;
+  if(id==='equipDetails') EQUIP_OPEN=!!ev.target.open;
+  if(id==='storeDetails') STORE_OPEN=!!ev.target.open;
+},true);
+
 /* scroll the tabbar away? keep it simple: it stays. */
 
 /* ---------------- boot ---------------- */
@@ -2645,7 +2828,7 @@ hydrateStore();
 render();
 maybeDesktopGate();
 resumeTimer();
-window.addEventListener('resize',measureChrome);
+window.addEventListener('resize',()=>{ measureChrome(); if(tourEl&&TOUR_STEPS[tourIdx]){ const t=document.querySelector(TOUR_STEPS[tourIdx].sel); if(t) paintTour(TOUR_STEPS[tourIdx],t); } });
 </script>
 
 
