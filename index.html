@@ -667,6 +667,12 @@ textarea.topfield{resize:vertical;min-height:96px;line-height:1.45}
 
 .libcard .nm,.libcard .mt2,.libcard .idx,.lv-badge{display:block}
 .libcard .mt2{margin-top:5px}
+
+/* hold-to-delete button revealed by swiping a best-set row */
+.hold-del{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden;font-size:9.5px;font-weight:800;letter-spacing:.08em;line-height:1.25;text-transform:uppercase;text-align:center}
+.hold-del span{position:relative;z-index:1}
+.hold-del .hd-fill{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.32);pointer-events:none;transition:height .12s linear}
+.hold-del.holding .hd-fill{height:100%;transition:height .75s linear}
 </style>
 </head>
 <body>
@@ -1079,21 +1085,29 @@ function lastPerformance(exId,beforeKey){
 }
 function bestSet(exId){
   const baseEx=baseForDay((S.sessions[todayKey()]||{}).dayId,exId)||exId;
-  const ids=[exId,baseEx];
-  let best=0,at=null,w=0,r=0,label='';
+  const ids=[...new Set([exId,baseEx])];
+  let best=0,at=null,sid='',sidx=-1,w=0,r=0,label='';
   Object.keys(S.sessions).forEach(k=>{
     const o=S.sessions[k];
     ids.forEach(id=>{
       const e=o.entries&&o.entries[id]; if(!e) return;
-      e.sets.forEach(s=>{
+      e.sets.forEach((s,si)=>{
         if(!s.done) return;
         const ww=parseFloat(s.w)||0, rr=parseFloat(s.r)||0;
         const score=ww>0?ww*(1+rr/30):rr;
-        if(score>best){ best=score; at=k; w=ww; r=rr; label=String(s.w||''); }
+        if(score>best){ best=score; at=k; sid=id; sidx=si; w=ww; r=rr; label=String(s.w||''); }
       });
     });
   });
-  return {score:best,at,w,r,label};
+  return {score:best,at,sid,sidx,w,r,label};
+}
+function deleteBestSet(key,entry,i){
+  const sess=S.sessions[key], ent=sess&&sess.entries&&sess.entries[entry];
+  if(!sess||!ent||!ent.sets||!ent.sets[i]) return false;
+  ent.sets.splice(i,1);
+  save(); render();
+  toast('Best set deleted.');
+  return true;
 }
 function strengthSessions(){
   return Object.keys(S.sessions).filter(k=>{
@@ -1683,7 +1697,6 @@ function libGridHTML(){
     const vid=(e.videos&&e.videos[0])||null;
     return `<button class="libcard" data-act="open-ex" data-ex="${e.id}">
       <span class="idx">${pad2(i+1)}</span>
-      <span class="lv-badge">${stageLabel(e.id).custom?esc(S.levels[e.id]&&S.levels[e.id].customPreset||'Custom'):('Stage '+lvState(e.id).lv)}</span>
       <span class="ph skel"><img class="ph-img" src="${th}" alt="" loading="lazy" decoding="async" draggable="false" onload="this.classList.add('ld');this.parentNode.classList.remove('skel')" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='https://i.ytimg.com/vi/${vid?vid.id:''}/hqdefault.jpg'}else{this.parentNode.classList.remove('skel')}"></span>
       <span class="tx"><span class="nm">${esc(e.name)}</span>
       <span class="mt2">${esc((e.primary||[]).slice(0,1).join(''))}</span></span>
@@ -1752,10 +1765,13 @@ function viewProgress(){
       <div style="height:20px"></div>
     </div>
     <div class="panel sect">
-      <div class="head"><h2>Best set</h2><span class="tiny muted">per movement</span></div>
-      ${prs.length?prs.map(({e,b})=>`<div class="prrow">
-        <div><div class="nm">${esc(e.name)}</div><div class="sub">${b.at?esc(dayName(b.at)):''}</div></div>
-        <div class="val">${b.w?esc(String(b.w))+'<span style="font-size:10px;color:var(--muted)">'+S.profile.units+'</span> × ':''}${(!b.w&&isBandEx(e.id)&&b.label)?esc(String(b.label))+' × ':''}${esc(String(b.r))}</div>
+      <div class="head"><h2>Best set</h2><span class="tiny muted">swipe · hold to delete</span></div>
+      ${prs.length?prs.map(({e,b})=>`<div class="swipe-row" data-swipe-row>
+        <button type="button" class="swipe-del hold-del" data-hold="del-best" data-key="${b.at}" data-entry="${esc(b.sid||'')}" data-i="${b.sidx}" aria-label="Hold to delete this best set"><span>Hold to<br>delete</span><i class="hd-fill" aria-hidden="true"></i></button>
+        <div class="prrow swiper">
+          <div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${b.at?esc(dayName(b.at)):''}</div></div>
+          <div class="val">${b.w?esc(String(b.w))+'<span style="font-size:10px;color:var(--muted)">'+S.profile.units+'</span> × ':''}${(!b.w&&isBandEx(e.id)&&b.label)?esc(String(b.label))+' × ':''}${esc(String(b.r))}</div>
+        </div>
       </div>`).join(''):`<div class="empty">No sets logged yet.</div>`}
     </div>
     <div class="panel sect">
@@ -2853,6 +2869,48 @@ function autoSubstitute(sess){
     if(pick){ sess.autoSwaps.push({from:b.ex,to:pick}); b.ex=pick; }
   });
 }
+
+/* ---------------- hold to delete (swipe-revealed destructive action) ---------------- */
+const HOLD_MS=750;
+let holdTimer=null, holdEl=null;
+function startHold(b){
+  if(holdEl) cancelHold();
+  holdEl=b; b.classList.add('holding');
+  holdTimer=setTimeout(()=>{
+    holdTimer=null;
+    const el=holdEl; holdEl=null;
+    if(!el) return;
+    el.classList.remove('holding');
+    const act=el.dataset.hold;
+    if(act==='del-best'){
+      if(!deleteBestSet(el.dataset.key,el.dataset.entry,+el.dataset.i)) toast('That set is already gone.');
+    }
+    try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
+  },HOLD_MS);
+}
+function cancelHold(){
+  if(holdTimer){ clearTimeout(holdTimer); holdTimer=null; }
+  if(holdEl){ holdEl.classList.remove('holding'); holdEl=null; }
+}
+document.addEventListener('pointerdown',ev=>{
+  const b=ev.target.closest&&ev.target.closest('[data-hold]'); if(!b) return;
+  if(ev.button!==undefined&&ev.button!==0) return;
+  startHold(b);
+});
+document.addEventListener('pointerup',ev=>{
+  if(!holdEl) return;
+  const b=ev.target.closest&&ev.target.closest('[data-hold]');
+  if(!b||b===holdEl) cancelHold();
+});
+document.addEventListener('pointercancel',cancelHold);
+document.addEventListener('keydown',ev=>{
+  const b=ev.target.closest&&ev.target.closest('[data-hold]');
+  if(b&&(ev.key===' '||ev.key==='Enter')&&!ev.repeat){ ev.preventDefault(); if(holdEl!==b) startHold(b); }
+});
+document.addEventListener('keyup',ev=>{
+  const b=ev.target.closest&&ev.target.closest('[data-hold]');
+  if(b&&(ev.key===' '||ev.key==='Enter')&&holdEl===b) cancelHold();
+});
 
 /* ---------------- app tour ---------------- */
 const TOUR_STEPS=[
