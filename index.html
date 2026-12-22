@@ -745,6 +745,26 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 .setdone .undo{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 10px;margin:0 0 0 4px;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:transparent;border:1px solid var(--line2);border-radius:8px;cursor:pointer}
 #restPill{padding:6px 8px 6px 14px}
 #restPill .rest-x{flex:0 0 auto;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:color-mix(in srgb,var(--ink) 14%,transparent);color:inherit;cursor:pointer}
+
+/* ---------- number wheel picker ---------- */
+.wheelinp{cursor:pointer;caret-color:transparent}
+.whl-wrap{position:fixed;inset:0;z-index:75;display:flex;flex-direction:column;justify-content:flex-end}
+.whl-scrim{position:absolute;inset:0;background:rgba(0,0,0,.52)}
+.whl-panel{position:relative;background:var(--panel);color:var(--chalk);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:8px 0 calc(12px + var(--safe-b));box-shadow:0 -24px 60px -22px #000;animation:whlIn .22s var(--ease) both}
+@keyframes whlIn{from{transform:translateY(26px);opacity:.5}to{transform:none;opacity:1}}
+.whl-hd{display:flex;align-items:center;justify-content:space-between;padding:2px 12px 6px;border-bottom:1px solid var(--line)}
+.whl-hd b{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.whl-btn{appearance:none;background:none;border:0;color:var(--muted);font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 8px;cursor:pointer}
+.whl-btn--done{color:var(--signal);font-weight:800}
+.whl-stage{position:relative;height:220px;margin-top:4px;overflow:hidden}
+.whl-band{position:absolute;left:18px;right:18px;top:88px;height:44px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);pointer-events:none;z-index:0}
+.whl-scroll{position:relative;z-index:1;height:220px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;outline:none;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 76%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 76%,transparent 100%)}
+.whl-scroll::-webkit-scrollbar{display:none}
+.whl-pad{height:88px}
+.whl-item{height:44px;scroll-snap-align:center;scroll-snap-stop:normal;display:flex;align-items:center;justify-content:center;gap:5px;font-family:var(--disp);font-weight:900;font-size:25px;line-height:1;letter-spacing:.01em;color:var(--chalk);font-variant-numeric:tabular-nums;will-change:transform,opacity}
+.whl-item small{font-family:var(--ui);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:7px}
+.whl-hint{text-align:center;font-size:10.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);padding:10px 16px 4px}
 </style>
 </head>
 <body>
@@ -2481,7 +2501,7 @@ function weightCtlHTML(u){
       <div class="lab">Weight <span style="opacity:.6">${esc(u)}</span></div>
       <div class="ctl">
         <button class="stepbtn" data-act="step" data-f="w" data-d="-1" aria-label="Less weight">−</button>
-        <input id="inW" type="text" inputmode="decimal" value="" data-act="type" data-f="w" aria-label="Weight in ${esc(u)}" placeholder="—">
+        <input id="inW" class="wheelinp" type="text" readonly inputmode="none" value="" data-wheel="w" data-f="w" aria-label="Weight in ${esc(u)}. Opens the number wheel." placeholder="—">
         <button class="stepbtn" data-act="step" data-f="w" data-d="1" aria-label="More weight">+</button>
       </div>
     </div>`;
@@ -2533,7 +2553,7 @@ function syncDock(){
           <div class="lab">Done</div>
           <div class="ctl">
             <button class="stepbtn" data-act="step" data-f="r" data-d="-1" aria-label="Less time">−</button>
-            <input id="inR" type="text" inputmode="numeric" value="" data-act="type" data-f="r" aria-label="Minutes or seconds done">
+            <input id="inR" class="wheelinp" type="text" readonly inputmode="none" value="" data-wheel="r" data-f="r" aria-label="Minutes done. Opens the number wheel.">
             <button class="stepbtn" data-act="step" data-f="r" data-d="1" aria-label="More time">+</button>
           </div>
         </div>
@@ -2558,7 +2578,7 @@ function syncDock(){
           <div class="lab">Reps</div>
           <div class="ctl">
             <button class="stepbtn" data-act="step" data-f="r" data-d="-1" aria-label="Fewer reps">−</button>
-            <input id="inR" type="text" inputmode="numeric" value="" data-act="type" data-f="r" aria-label="Reps">
+            <input id="inR" class="wheelinp" type="text" readonly inputmode="none" value="" data-wheel="r" data-f="r" aria-label="Reps. Opens the number wheel.">
             <button class="stepbtn" data-act="step" data-f="r" data-d="1" aria-label="More reps">+</button>
           </div>
         </div>
@@ -2580,6 +2600,126 @@ function syncDock(){
   document.body.classList.toggle('dockmini',mini);
   measureChrome();
 }
+
+/* ---------------- number wheel: native scroll-snap picker (weight / reps / time) ---------------- */
+const WHL_H=44;
+let whl=null, whlWinY=0;
+function wheelConfig(field){
+  const sess=S.sessions[todayKey()]; const b=sess?currentBlock(sess):null; if(!b) return null;
+  const d=draftFor(sess,b.ex), u=S.profile.units, cond=!!b.cond;
+  if(field==='w'){
+    if(isBandEx(b.ex)) return null;
+    const step=u==='kg'?2.5:5, max=u==='kg'?250:500;
+    const vals=[]; for(let v=0;v<=max+1e-6;v+=step) vals.push(Math.round(v*10)/10);
+    return {field,title:'Weight',unit:u,vals,cur:clamp(Math.round((parseFloat(d.w)||0)/step),0,vals.length-1),step};
+  }
+  if(cond){
+    const vals=[]; for(let v=5;v<=300;v+=5) vals.push(v);
+    const cur=clamp(Math.round((parseFloat(d.r)||20)/5)*5,5,300);
+    return {field,title:'Time done',unit:'min',vals,cur:Math.round(cur/5)-1,step:5};
+  }
+  const vals=[]; for(let v=1;v<=50;v++) vals.push(v);
+  return {field,title:'Reps',unit:'',vals,cur:clamp(Math.round(parseFloat(d.r)||8)-1,0,vals.length-1),step:1};
+}
+function openWheel(field){
+  const cfg=wheelConfig(field); if(!cfg) return;
+  if(whl) closeWheel(false);
+  const sess=S.sessions[todayKey()]; const b=currentBlock(sess); const d=draftFor(sess,b.ex);
+  const orig=(d[field]==null||d[field]==='')?'':String(d[field]);
+  const canVibrate=(typeof navigator!=='undefined'&&typeof navigator.vibrate==='function');
+  const wrap=document.createElement('div'); wrap.className='whl-wrap'; wrap.id='whlWrap';
+  wrap.innerHTML=`<div class="whl-scrim" data-whl="cancel"></div>
+    <div class="whl-panel" role="dialog" aria-modal="true" aria-label="${esc(cfg.title)}">
+      <div class="whl-hd"><button type="button" class="whl-btn" data-whl="cancel">Cancel</button><b>${esc(cfg.title)}</b><button type="button" class="whl-btn whl-btn--done" data-whl="done">Done</button></div>
+      <div class="whl-stage">
+        <div class="whl-band" aria-hidden="true"></div>
+        <div class="whl-scroll" id="whlScroll" tabindex="0" role="listbox" aria-label="${esc(cfg.title)}">
+          <div class="whl-pad"></div>
+          ${cfg.vals.map((v,i)=>`<div class="whl-item" id="whl-opt-${i}" role="option" data-i="${i}">${v}${cfg.unit?`<small>${esc(cfg.unit)}</small>`:''}</div>`).join('')}
+          <div class="whl-pad"></div>
+        </div>
+      </div>
+      <div class="whl-hint">Scroll to choose${canVibrate?' · ticks on each step':''}</div>
+    </div>`;
+  whlWinY=window.scrollY||0;
+  document.body.style.overflow='hidden';
+  document.body.appendChild(wrap);
+  const sc=wrap.querySelector('#whlScroll');
+  whl={field,cfg,sc,orig,sel:cfg.cur,raf:0,timer:null};
+  sc.scrollTop=cfg.cur*WHL_H;
+  paintWheel();
+  sc.addEventListener('scroll',()=>{
+    if(!whl||whl.raf) return;
+    whl.raf=requestAnimationFrame(()=>{ whl.raf=0; paintWheel(); });
+  },{passive:true});
+  sc.addEventListener('keydown',ev=>{
+    if(!whl) return;
+    if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){
+      ev.preventDefault();
+      const dir=ev.key==='ArrowUp'?-1:1;
+      const ni=clamp(whl.sel+dir,0,whl.cfg.vals.length-1);
+      try{ sc.scrollTo({top:ni*WHL_H,behavior:'smooth'}); }catch(e){ sc.scrollTop=ni*WHL_H; }
+    } else if(ev.key==='Escape'){ ev.preventDefault(); closeWheel(true); }
+  });
+  wrap.addEventListener('click',ev=>{
+    const b=ev.target.closest('[data-whl]'); if(!b) return;
+    closeWheel(b.dataset.whl==='cancel');
+  });
+  try{ sc.focus({preventScroll:true}); }catch(e){}
+  requestAnimationFrame(()=>{ try{ window.scrollTo(0,whlWinY); }catch(e){} });
+}
+function paintWheel(){
+  if(!whl) return;
+  const {sc,cfg}=whl;
+  const idx=clamp(Math.round(sc.scrollTop/WHL_H),0,cfg.vals.length-1);
+  const items=sc.querySelectorAll('.whl-item');
+  items.forEach((it,i)=>{
+    const dist=Math.abs(i-idx);
+    it.classList.toggle('sel',dist===0);
+    it.classList.toggle('near',dist===1);
+    it.style.opacity=dist===0?'1':dist===1?'0.55':dist===2?'0.28':dist===3?'0.12':'0.04';
+    it.style.transform=dist===0?'scale(1.08)':dist===1?'scale(0.97)':'scale(0.92)';
+  });
+  sc.setAttribute('aria-activedescendant','whl-opt-'+idx);
+  if(whl.sel!==idx){ whl.sel=idx; setWheelValue(idx,true); }
+}
+function setWheelValue(idx,haptic){
+  if(!whl) return;
+  const val=whl.cfg.vals[idx];
+  const sess=S.sessions[todayKey()]; const b=sess?currentBlock(sess):null; if(!b) return;
+  const d=draftFor(sess,b.ex);
+  d[whl.field]=String(val);
+  const inp=$(whl.field==='w'?'inW':'inR');
+  if(inp) inp.value=(b.cond&&whl.field==='r')?String(parseFloat(d[whl.field])||''):String(d[whl.field]);
+  save();
+  if(haptic) buzz(7);
+}
+function closeWheel(cancel){
+  if(!whl) return;
+  const w=whl; whl=null;
+  if(w.timer){ clearTimeout(w.timer); w.timer=null; }
+  if(w.raf){ cancelAnimationFrame(w.raf); w.raf=0; }
+  if(cancel){
+    const sess=S.sessions[todayKey()]; const b=sess?currentBlock(sess):null;
+    if(b){
+      const d=draftFor(sess,b.ex);
+      d[w.field]=w.orig===''?'':String(w.orig);
+      const inp=$(w.field==='w'?'inW':'inR');
+      if(inp) inp.value=(b.cond&&w.field==='r')?String(parseFloat(d[w.field])||''):String(d[w.field]);
+      save();
+    }
+  }
+  const el=document.getElementById('whlWrap'); if(el) el.remove();
+  const sheetOpen=$('sheet')&&$('sheet').classList.contains('on');
+  if(!sheetOpen){ document.body.style.overflow=''; try{ window.scrollTo(0,whlWinY||0); }catch(e){} }
+  if($('inW')||$('inR')) syncDock();
+}
+document.addEventListener('click',ev=>{
+  const inp=ev.target.closest&&ev.target.closest('input[data-wheel]');
+  if(!inp) return;
+  ev.preventDefault();
+  openWheel(inp.dataset.wheel);
+});
 
 /* ---------------- render ---------------- */
 const ROUTES=['today','library','progress','you'];
