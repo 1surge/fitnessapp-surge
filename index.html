@@ -717,6 +717,34 @@ body.inq #dock{display:none!important}
 .srcrow{text-decoration:none;color:inherit;align-items:flex-start;gap:10px}
 .srcrow .nm{white-space:normal}
 .srcrow .sub{margin-top:3px}
+
+/* ---------- spacing audit: one metric per role ---------- */
+.weekbar{padding:calc(var(--safe-t) + 12px) var(--pad) 10px}
+.weekrail{gap:5px;align-items:stretch}
+.wtick{flex:1;min-width:0;min-height:58px;position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:4px;padding:2px 0 0;cursor:pointer;text-align:center}
+.wtick b{display:block;width:100%;height:4px;border-radius:2px;background:var(--line2);transition:background .2s var(--ease),height .2s var(--ease)}
+.wtick .wd{font-size:11px;font-weight:800;letter-spacing:.02em;line-height:1.1;color:var(--muted);text-transform:none}
+.wtick .sl{font-style:normal;font-size:8px;font-weight:800;letter-spacing:.06em;line-height:1.15;color:var(--muted);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-height:10px}
+.wtick[data-kind="rest"]{opacity:1}
+.wtick[data-kind="rest"] b{opacity:.45;background:var(--line2);height:2px}
+.wtick[data-kind="rest"] .wd,.wtick[data-kind="rest"] .sl{opacity:.55}
+.wtick[data-state="done"] .wd,.wtick[data-state="now"] .wd,.wtick[data-state="done"] .sl,.wtick[data-state="now"] .sl{color:var(--chalk)}
+.wtick[data-state="done"] b{height:4px}
+.wtick[data-state="now"] b{height:5px}
+.tag{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 10px;line-height:1;font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line2);border-radius:var(--rad-sm);background:transparent;white-space:nowrap}
+button.tag{padding:0 11px;min-height:30px;cursor:pointer}
+.tag--sig{color:var(--signal);border-color:color-mix(in srgb,var(--signal) 50%,transparent);background:color-mix(in srgb,var(--signal) 10%,transparent)}
+#view .station{padding:16px}
+#view .station--live{padding:16px}
+.station .kicker{line-height:1.25}
+.station h1{margin:6px 0 12px}
+.station--live h1{margin:4px 0 12px}
+.station-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:0}
+.station-meta + .btn,.station-meta + .grid2{margin-top:16px}
+.qwd b{font-size:10.5px;letter-spacing:.01em;line-height:1.15}
+.setdone .undo{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 10px;margin:0 0 0 4px;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:transparent;border:1px solid var(--line2);border-radius:8px;cursor:pointer}
+#restPill{padding:6px 8px 6px 14px}
+#restPill .rest-x{flex:0 0 auto;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:color-mix(in srgb,var(--ink) 14%,transparent);color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1182,6 +1210,9 @@ const GOALS={
   mobility:{name:'Move & feel better',blurb:'Mobility, posture and fewer aches.',slots:{2:['R1','R2'],3:['R1','A','R2'],4:['R1','A','R2','B'],5:['R1','A','R2','B','C']}}
 };
 const WEEKDAY_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const WEEKDAY_LONG=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const SLOT_SHORT={A:'Full A',B:'Full B',C:'Full C','U-A':'Upper A','L-A':'Lower A','U-B':'Upper B','L-B':'Lower B','U-5':'Upper','L-5':'Lower',PUSH:'Push',PULL:'Pull',LEGS:'Legs',R1:'Rec 1',R2:'Rec 2'};
+function slotName(id){ return SLOT_SHORT[id]||(P[id]?P[id].title:(id||'Rest')); }
 /* Default training days: placed to include weekends and avoid two rest days in a row. */
 const DOW_PRESET={2:[1,4],3:[0,2,4],4:[0,1,3,5],5:[0,1,2,4,5]};
 const LEGACY_SCHEDULE=['A','R1','B','R2','C','',''];
@@ -1386,14 +1417,14 @@ function weekDays(){
   return Array.from({length:7},(_,i)=>{
     const d=new Date(mon); d.setDate(mon.getDate()+i);
     const k=dkey(d), s=S.sessions[k], slot=dayForDate(k);
-    return {id:slot||'',slot,k,date:d,done:!!(s&&s.endedAt),now:k===todayKey(),kind:slot?(P[slot]?P[slot].kind:'strength'):'rest'};
+    return {id:slot||'',slot,k,date:d,done:!!(s&&s.endedAt),now:k===todayKey(),kind:slot?(P[slot]?P[slot].kind:'strength'):'rest',wd:i};
   });
 }
 function weekRailHTML(){
   return `<div class="weekrail" role="tablist" aria-label="This week">${weekDays().map(w=>`
-    <button class="wtick" data-kind="${w.kind}" data-state="${w.done?'done':w.now?'now':'todo'}"
-      ${w.slot?`data-act="jump-day" data-day="${w.slot}" data-key="${w.k}"`:'data-act="rest-info"'} aria-label="${w.slot&&P[w.slot]?esc(P[w.slot].title):'Rest day'}">`+
-      `<b></b><span>${w.slot?esc(w.slot):'·'}</span></button>`).join('')}</div>`;
+    <button class="wtick" data-kind="${w.kind}" data-state="${w.done?'done':w.now?'now':'todo'}" data-wd="${w.wd}"
+      ${w.slot?`data-act="jump-day" data-day="${w.slot}" data-key="${w.k}"`:'data-act="rest-info"'} aria-label="${WEEKDAY_LONG[w.wd]} · ${w.slot&&P[w.slot]?esc(P[w.slot].title):'Rest day'}">`+
+      `<b></b><span class="wd">${WEEKDAY_NAMES[w.wd][0]}</span><em class="sl">${w.slot?esc(slotName(w.slot)):'Rest'}</em></button>`).join('')}</div>`;
 }
 
 /* ---------------- current position ---------------- */
@@ -1538,12 +1569,12 @@ function calHTML(){
     <div class="cal-grid">${wd}${cells}</div>
   </div>`;
 }
-function openTop(reset){
+function openTop(reset,keep){
   if(reset!==false){
     const base=(S.top&&S.top.date)?new Date(S.top.date+'T12:00:00'):new Date();
     CAL_Y=base.getFullYear(); CAL_M=base.getMonth();
   }
-  openSheet(topSlotEditorHTML());
+  openSheet(topSlotEditorHTML(), keep);
 }
 function readTopPhoto(file){
   const fr=new FileReader();
@@ -1707,7 +1738,7 @@ function qHTML(){
         <div class="listrow" style="border-bottom:0"><div><div class="nm">${+q.days} days a week</div><div class="sub">Schedule</div></div></div>
       </div>
       <div class="kicker" style="margin-top:18px">Your week</div>
-      <div class="qweek">${WEEKDAY_NAMES.map((nm,i)=>`<div class="qwd" data-on="${sc[i]?1:0}" data-kind="${sc[i]&&P[sc[i]]?P[sc[i]].kind:'rest'}"><b>${sc[i]?esc(sc[i]):'·'}</b><span>${nm}</span></div>`).join('')}</div>
+      <div class="qweek">${WEEKDAY_NAMES.map((nm,i)=>`<div class="qwd" data-on="${sc[i]?1:0}" data-kind="${sc[i]&&P[sc[i]]?P[sc[i]].kind:'rest'}"><b>${sc[i]?esc(slotName(sc[i])):'·'}</b><span>${nm}</span></div>`).join('')}</div>
       <div class="kicker" style="margin-top:18px">Weight units</div>
       <div class="units2" role="group" aria-label="Units" style="margin-top:10px;max-width:220px">
         <button class="btn" data-act="q-units" data-u="lb" aria-pressed="${q.units!=='kg'}">LB</button>
@@ -1749,6 +1780,7 @@ function finishQuestionnaire(){
   const q=QS; if(!q) return;
   if(!q.goal||!q.minutes||!q.days){ toast('Pick an option to continue.'); return; }
   const first=!S.profile.onboarded;
+  const needTour=!S.profile.tourDone;
   const sc=qPreviewSchedule(q);
   S.plan=Object.assign({},S.plan||{},{goal:q.goal,minutes:+q.minutes,days:+q.days,schedule:sc,setAt:Date.now(),schedV:2});
   S.profile.units=q.units||S.profile.units||'lb';
@@ -1756,8 +1788,8 @@ function finishQuestionnaire(){
   QS=null;
   document.body.classList.remove('inq');
   save(); render();
-  if(first&&!S.profile.tourDone){ setTimeout(()=>{ if(!QS&&!tourEl) startTour(); },650); }
-  else toast('Plan updated.');
+  if(!first) toast('Plan updated.');
+  if(needTour) maybeStartTour(450);
 }
 
 /* ---------------- schedule editor ---------------- */
@@ -1773,7 +1805,7 @@ function openScheduleSheet(keep){
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p class="small muted" style="margin-top:10px">Tap a day to add or remove it. Sessions fill the days you pick in order — two to five a week.</p>
     <div class="wdrow" role="group" aria-label="Training days">
-      ${list.map(d=>`<button class="wdpick" data-act="sched-day" data-wd="${d.i}" aria-pressed="${!!d.slot}"><b>${d.nm[0]}</b><span>${d.nm}</span><em>${d.slot?esc(d.slot):'—'}</em></button>`).join('')}
+      ${list.map(d=>`<button class="wdpick" data-act="sched-day" data-wd="${d.i}" aria-pressed="${!!d.slot}"><b>${d.nm[0]}</b><span>${d.nm}</span><em>${d.slot?esc(slotName(d.slot)):'—'}</em></button>`).join('')}
     </div>
     <div class="sched-count"><b>${onN}</b> ${onN===1?'day':'days'} a week</div>
     <div class="grid2" style="margin-top:16px">
@@ -1876,7 +1908,7 @@ function readyHTML(k){
   return `<div class="fade">
     ${todayTopHTML(null)}
     <div class="station">
-      <div class="station-ghost">${esc(dayId)}</div>
+      <div class="station-ghost">${esc(WEEKDAY_NAMES[(parseKey(k).getDay()+6)%7].toUpperCase())}</div>
       <div class="kicker">Today · ${S.plan&&S.plan.minutes?esc(minutesText(S.plan.minutes)):esc(d.duration)}</div>
       <h1>${esc(d.title)}</h1>
       <div class="station-meta">
@@ -1991,7 +2023,7 @@ function logHTML(k,sess,b){
       <span class="i"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="stroke:var(--signal);stroke-width:3.4;fill:none;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12.5l5.2 5.2L20 6.5"/></svg></span>
       <span class="v">${esc(s.w||(band?'—':'BW'))}${s.w&&!band?` <span style="font-size:11px;color:var(--muted)">${u}</span>`:''} × ${esc(s.r)}</span>
       <span class="t">set ${pad2(i+1)}</span>
-      <button class="undo" data-act="undo-set" data-ex="${b.ex}" data-i="${i}">undo</button>
+      <button class="undo" type="button" data-act="undo-set" data-ex="${b.ex}" data-i="${i}" aria-label="Cancel set ${i+1}">Cancel set</button>
     </div>`).join('');
   return `<div class="logger">
     <div class="head" style="margin-bottom:2px"><h2>Logged</h2><span class="tiny muted">${done.length} of ${b.sets}</span></div>
@@ -2295,8 +2327,11 @@ function stopVideos(root){
     }
   });
 }
+let sheetWinY=0;
 function openSheet(html,keepScroll){
-  const keepY=(keepScroll&&$('sheet').classList.contains('on'))?$('sheetBody').scrollTop:0;
+  const alreadyOpen=$('sheet').classList.contains('on');
+  const keepY=(keepScroll&&alreadyOpen)?$('sheetBody').scrollTop:0;
+  if(!alreadyOpen) sheetWinY=window.scrollY||0;
   sheetPrevFocus=document.activeElement;
   stopVideos($('sheetBody'));
   $('sheetBody').innerHTML=html;
@@ -2306,6 +2341,7 @@ function openSheet(html,keepScroll){
   $('scrim').classList.add('on');
   document.body.style.overflow='hidden';
   $('sheetBody').scrollTop=keepY;
+  if(!alreadyOpen) requestAnimationFrame(()=>{ try{ window.scrollTo(0,sheetWinY); }catch(e){} });
   const f=$('sheetBody').querySelector('.xbtn');
   if(f&&f.focus) f.focus({preventScroll:true});
 }
@@ -2315,6 +2351,7 @@ function closeSheet(){
   $('sheet').classList.remove('on');
   $('scrim').classList.remove('on');
   document.body.style.overflow='';
+  try{ window.scrollTo(0,sheetWinY||0); }catch(e){}
   if(sheetPrevFocus&&document.contains(sheetPrevFocus)){ try{sheetPrevFocus.focus({preventScroll:true});}catch(e){} }
   sheetPrevFocus=null;
 }
@@ -2573,6 +2610,7 @@ function render(){
   if(!keepScroll){ window.scrollTo(0,0); }
   else { window.scrollTo(0,y); requestAnimationFrame(()=>{ try{ window.scrollTo(0,y); }catch(e){} }); }
   lastRenderRoute=r;
+  if(S&&S.profile&&S.profile.onboarded&&!S.profile.tourDone&&!tourEl&&!QS) maybeStartTour(350);
 }
 
 /* ---------------- actions ---------------- */
@@ -2615,6 +2653,7 @@ document.addEventListener('click',ev=>{
     case 'desk-continue': {
       try{ localStorage.setItem('surge.desktop','ok'); }catch(e){}
       const g=document.getElementById('deskGate'); if(g) g.remove();
+      maybeStartTour(300);
       break;
     }
     case 'top-open': { openTop(); break; }
@@ -2630,15 +2669,16 @@ document.addEventListener('click',ev=>{
       save(); openTop(); render();
       break;
     }
-    case 'cal-prev': { CAL_M--; if(CAL_M<0){ CAL_M=11; CAL_Y--; } openTop(false); break; }
-    case 'cal-next': { CAL_M++; if(CAL_M>11){ CAL_M=0; CAL_Y++; } openTop(false); break; }
-    case 'cal-pick': { if(S.top){ S.top.date=el.dataset.d||''; save(); } openTop(false); render(); break; }
-    case 'cal-today': { if(S.top){ S.top.date=todayKey(); save(); } openTop(); render(); break; }
+    case 'cal-prev': { CAL_M--; if(CAL_M<0){ CAL_M=11; CAL_Y--; } openTop(false,true); break; }
+    case 'cal-next': { CAL_M++; if(CAL_M>11){ CAL_M=0; CAL_Y++; } openTop(false,true); break; }
+    case 'cal-pick': { if(S.top){ S.top.date=el.dataset.d||''; save(); } openTop(false,true); render(); break; }
+    case 'cal-today': { if(S.top){ S.top.date=todayKey(); save(); } openTop(true,true); render(); break; }
     case 'rest-dismiss': {
       const r=document.getElementById('restDone'); if(r) r.remove();
       if(S.timer&&S.timer.done){ S.timer=null; save(); }
       break;
     }
+    case 'rest-cancel': { clearRest(); save(); toast('Rest cancelled.'); break; }
     case 'del-session': {
       const key=el.dataset.key;
       if(!key||!S.sessions[key]) break;
@@ -2836,7 +2876,8 @@ document.addEventListener('click',ev=>{
       const i=+el.dataset.i;
       if(ent.sets[i]){ ent.sets[i].done=false; ent.sets[i].w=''; ent.sets[i].r=''; }
       delete sess._draft[el.dataset.ex];
-      save(); render(); break;
+      clearRest();
+      save(); render(); toast('Set cancelled.'); break;
     }
     case 'skip-ex': {
       if(!sess) break;
@@ -3303,7 +3344,7 @@ function tickRest(){
     if(!el){
       el=document.createElement('div');
       el.id='restPill'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite');
-      el.innerHTML='<span>REST</span><b id="restNum"></b>';
+      el.innerHTML='<span>REST</span><b id="restNum"></b><button class="rest-x" type="button" data-act="rest-cancel" aria-label="Cancel rest"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button>';
       document.body.appendChild(el);
     }
     const n=document.getElementById('restNum');
@@ -3391,8 +3432,27 @@ function clearTourTimers(){
   if(tourT3){ clearTimeout(tourT3); tourT3=null; }
   if(tourRaf){ cancelAnimationFrame(tourRaf); tourRaf=0; }
 }
+let tourPending=null;
+function maybeStartTour(delay){
+  if(tourPending){ clearTimeout(tourPending); tourPending=null; }
+  if(!S||!S.profile||S.profile.tourDone||!S.profile.onboarded||tourEl||QS) return;
+  tourPending=setTimeout(()=>{
+    tourPending=null;
+    try{
+      if(!S||S.profile.tourDone||!S.profile.onboarded||tourEl||QS) return;
+      if(document.getElementById('deskGate')) return;
+      const sheetOpen=$('sheet')&&$('sheet').classList.contains('on');
+      if(sheetOpen||document.documentElement.classList.contains('touring')){ maybeStartTour(500); return; }
+      startTour();
+    }catch(e){ console.error('tour',e); }
+  }, delay==null?400:delay);
+}
 function startTour(){
   if(tourEl||QS) return;
+  if(!S.profile.onboarded||S.profile.tourDone) return;
+  if(document.getElementById('deskGate')) return;
+  if($('sheet')&&$('sheet').classList.contains('on')) closeSheet();
+  if(tourPending){ clearTimeout(tourPending); tourPending=null; }
   tourIdx=0; LIB.tab='lift'; LIB.q=''; LIB.muscle='';
   clearTourTimers();
   tourEl=document.createElement('div'); tourEl.id='tour'; tourEl.className='tour'; document.body.appendChild(tourEl);
@@ -3422,7 +3482,13 @@ function showTourStep(i){
   closeSheet();
   render();
   const target=tourTarget(st);
-  if(!target){ if(i+1<TOUR_STEPS.length) showTourStep(i+1); else endTour(); return; }
+  if(!target){
+    st._tries=(st._tries||0)+1;
+    if(st._tries<=4){ setTimeout(()=>{ if(tourIdx===i&&tourEl) showTourStep(i); },220); return; }
+    st._tries=0;
+    if(i+1<TOUR_STEPS.length) showTourStep(i+1); else endTour(); return;
+  }
+  st._tries=0;
   scrollForTour(target);
   const paint=()=>{ if(tourIdx!==i||!tourEl) return; const t=tourTarget(st); if(t) paintTour(st,t,i); };
   paint();
@@ -3486,7 +3552,7 @@ hydrateStore();
 render();
 maybeDesktopGate();
 resumeTimer();
-if(S.profile.onboarded&&!S.profile.tourDone){ setTimeout(()=>{ if(!QS&&!tourEl) startTour(); },900); }
+maybeStartTour(700);
 window.addEventListener('resize',()=>{ measureChrome(); if(tourEl){ const st=TOUR_STEPS[tourIdx]; const t=st&&tourTarget(st); if(t) paintTour(st,t,tourIdx); } });
 </script>
 
