@@ -746,25 +746,61 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 #restPill{padding:6px 8px 6px 14px}
 #restPill .rest-x{flex:0 0 auto;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:color-mix(in srgb,var(--ink) 14%,transparent);color:inherit;cursor:pointer}
 
-/* ---------- number wheel picker ---------- */
-.wheelinp{cursor:pointer;caret-color:transparent}
-.whl-wrap{position:fixed;inset:0;z-index:75;display:flex;flex-direction:column;justify-content:flex-end}
-.whl-scrim{position:absolute;inset:0;background:rgba(0,0,0,.52)}
-.whl-panel{position:relative;background:var(--panel);color:var(--chalk);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:8px 0 calc(12px + var(--safe-b));box-shadow:0 -24px 60px -22px #000;animation:whlIn .22s var(--ease) both}
-@keyframes whlIn{from{transform:translateY(26px);opacity:.5}to{transform:none;opacity:1}}
-.whl-hd{display:flex;align-items:center;justify-content:space-between;padding:2px 12px 6px;border-bottom:1px solid var(--line)}
-.whl-hd b{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.whl-btn{appearance:none;background:none;border:0;color:var(--muted);font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 8px;cursor:pointer}
-.whl-btn--done{color:var(--signal);font-weight:800}
-.whl-stage{position:relative;height:220px;margin-top:4px;overflow:hidden}
-.whl-band{position:absolute;left:18px;right:18px;top:88px;height:44px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);pointer-events:none;z-index:0}
-.whl-scroll{position:relative;z-index:1;height:220px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;outline:none;
+/* ---------- inline dock wheels (magnetic scroll-snap pickers) ---------- */
+.dock-wheels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:0}
+.dwheel{border:1px solid var(--line);border-radius:12px;background:var(--floor);padding:7px 6px 4px;min-width:0;overflow:hidden}
+.dwheel .lab{font-size:9px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:center;line-height:1.2}
+.dw-stage{position:relative;height:132px;margin-top:2px;overflow:hidden}
+.dw-band{position:absolute;left:3px;right:3px;top:44px;height:44px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);pointer-events:none}
+.dw-scroll{position:relative;height:132px;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;outline:none;touch-action:pan-y;-webkit-overflow-scrolling:touch;
   -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 76%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 76%,transparent 100%)}
-.whl-scroll::-webkit-scrollbar{display:none}
-.whl-pad{height:88px}
-.whl-item{height:44px;scroll-snap-align:center;scroll-snap-stop:normal;display:flex;align-items:center;justify-content:center;gap:5px;font-family:var(--disp);font-weight:900;font-size:25px;line-height:1;letter-spacing:.01em;color:var(--chalk);font-variant-numeric:tabular-nums;will-change:transform,opacity}
-.whl-item small{font-family:var(--ui);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:7px}
-.whl-hint{text-align:center;font-size:10.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);padding:10px 16px 4px}
+.dw-scroll::-webkit-scrollbar{display:none}
+.dw-pad{height:44px}
+.dw-item{height:44px;scroll-snap-align:center;scroll-snap-stop:normal;display:flex;align-items:center;justify-content:center;gap:5px;font-family:var(--disp);font-weight:900;font-size:24px;line-height:1;letter-spacing:.01em;color:var(--chalk);font-variant-numeric:tabular-nums;will-change:transform,opacity;white-space:nowrap}
+.dw-item small{font-family:var(--ui);font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.dw-item .banddot{width:10px;height:10px;border-radius:50%;background:var(--bc);flex:0 0 auto;box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.dnote{display:flex;flex-direction:column}
+.dnote-in{flex:1 1 auto;width:100%;min-width:0;margin-top:6px;border:0;background:var(--panel2);border-radius:10px;color:var(--chalk);font:inherit;font-size:15px;font-weight:600;text-align:center;padding:0 8px;outline:none;min-height:44px}
+.dock.mini .dock-wheels{display:none}
+.dock .logbtn{height:52px;margin-top:8px;font-size:18.5px}
+/* ---------- today's movements: swipe delete, difficulty arrows, reorder ---------- */
+.move-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;flex-wrap:wrap}
+.chip--sm{min-height:30px;padding:0 10px;font-size:9.5px;letter-spacing:.08em}
+.chip.is-on{border-color:var(--signal);color:var(--signal);background:color-mix(in srgb,var(--signal) 10%,transparent)}
+.m-wrap{border-bottom:1px solid var(--line);background:var(--panel)}
+.m-wrap:last-child{border-bottom:0}
+.m-wrap .moverow{border-bottom:0;background:var(--panel)}
+.moverow .move-main{flex:1 1 auto;min-width:0;border-bottom:0;padding:14px 0;min-height:56px;text-align:left;background:transparent}
+.move-ctl{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding-right:1px}
+.move-adj{display:inline-flex;gap:4px}
+.rungbtn{width:34px;height:36px;border:1px solid var(--line2);border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;flex:0 0 auto;padding:0}
+.rungbtn:active{color:var(--signal);border-color:var(--signal)}
+.rungbtn[disabled]{opacity:.28;cursor:default}
+.moverow .moveset{margin-left:0;padding-left:0;min-width:52px;text-align:right}
+/* ---------- effort on the complete screen ---------- */
+.effort-block{margin-top:16px}
+.effort-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.effort-btn{min-height:48px;border:1px solid var(--line2);background:var(--panel);border-radius:var(--rad-md);color:var(--chalk);font:inherit;font-size:12px;font-weight:800;letter-spacing:.03em;cursor:pointer}
+.effort-btn:active{transform:translateY(1px)}
+.effort-btn[aria-pressed="true"]{border-color:var(--signal);color:var(--signal);box-shadow:inset 0 0 0 1px var(--signal)}
+/* ---------- cards: rows sit on the card surface, no stray dark strips ---------- */
+.swipe-row .swiper{background:var(--panel)}
+.swipe-row .prrow,.swipe-row .listrow{background:var(--panel)}
+.panel .swipe-row:last-child{border-bottom:0}
+.panel .prrow{padding:12px 0}
+/* ---------- equipment info button + thumbnail popover ---------- */
+.eq-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.equip-info{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer;flex:0 0 auto;padding:0}
+.equip-info:active{color:var(--signal);border-color:var(--signal)}
+.eqpop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px}
+.eqpop-scrim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.eqpop-card{position:relative;width:min(300px,100%);background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:22px 18px 14px;text-align:center;color:var(--chalk);box-shadow:0 24px 60px -20px #000;animation:whlIn .2s var(--ease) both}
+.eqpop-art{color:var(--chalk)}
+.eqpop-art svg{width:190px;height:127px;display:block;margin:0 auto}
+.eqpop-name{font-family:var(--disp);font-weight:900;font-size:23px;text-transform:uppercase;letter-spacing:.04em;margin-top:8px}
+.eqpop-hint{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--muted);margin-top:4px}
+.eqpop-x{position:absolute;right:8px;top:8px;width:40px;height:40px;border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;border-radius:10px}
+.eqpop-x:active{color:var(--chalk)}
 </style>
 </head>
 <body>
@@ -878,7 +914,7 @@ const isBlocked=id=>exNeeds(id).some(t=>S.equipment[t]===false);
 
 /* ---------------- state ---------------- */
 function blank(){
-  return {v:4,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},plan:null,level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''}};
+  return {v:5,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},orders:{},plan:null,level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''}};
 }
 let S=null;
 /* storage choice: 'device' or 'folder'. Folder handle lives in memory + IndexedDB. */
@@ -898,6 +934,8 @@ function normalize(o){
   o.sessions=o.sessions&&typeof o.sessions==='object'?o.sessions:{};
   o.levels=o.levels&&typeof o.levels==='object'?o.levels:{};
   o.levelPresets=o.levelPresets&&typeof o.levelPresets==='object'?o.levelPresets:{};
+  o.orders=o.orders&&typeof o.orders==='object'?o.orders:{};
+  Object.keys(o.sessions).forEach(k=>{ if(o.sessions[k]&&o.sessions[k].cancelled) delete o.sessions[k]; });
   o.top=Object.assign(b.top,o.top||{});
   if(o.top.type==='music') o.top.type='none';
   o.plan=(o.plan&&typeof o.plan==='object')?o.plan:null;
@@ -920,7 +958,7 @@ function normalize(o){
   o.level.n=clamp(o.level.n|0,1,10); o.level.need=clamp(o.level.need==null?3:+o.level.need,2,6);
   /* old broad Machine toggle carried over: switch the split machine toggles off too */
   if(o.equipment&&o.equipment.machine===false){ MACHINE_KEYS.forEach(k=>{ if(o.equipment[k]===undefined) o.equipment[k]=false; }); }
-  if(!o.v||o.v<4) o.v=4;
+  if(!o.v||o.v<5) o.v=5;
   return o;
 }
 function load(){
@@ -1022,12 +1060,22 @@ function presetSource(exId){
 }
 function stageSettings(lv){ return goalAdjust(levelCurve(lv)); }
 function ladderFor(exId){ return (D.ladders&&D.ladders[exId])||[]; }
-function variantFor(exId,lv){
+function ladderListFor(exId){
   const src=ladderFor(exId);
-  const ladder=[...new Set(src.length?src:[exId])].filter(id=>EX[id]||ST[id]);
-  if(ladder.length<2) return exId;
+  return [...new Set(src.length?src:[exId])].filter(id=>EX[id]||ST[id]);
+}
+function levelRungIndex(exId,lv){
+  const ladder=ladderListFor(exId);
+  if(ladder.length<2) return 0;
   const n=(clamp(lv|0,LEVEL_MIN,LEVEL_MAX)-1)/(LEVEL_MAX-1);
-  return ladder[Math.round(n*(ladder.length-1))];
+  return Math.round(n*(ladder.length-1));
+}
+function variantFor(exId,lv){
+  const ladder=ladderListFor(exId);
+  if(ladder.length<2) return exId;
+  const o=(S.levels&&S.levels[exId])||null;
+  if(o&&o.rung!=null) return ladder[clamp(o.rung|0,0,ladder.length-1)];
+  return ladder[levelRungIndex(exId,lv)];
 }
 function isCondBlock(block){ return /min|sec/i.test(String((block||{}).reps||'')); }
 function repsText(cfg){
@@ -1082,6 +1130,11 @@ function blocksForDay(dayId){
     if(seen.has(r.ex)) return;
     seen.add(r.ex); out.push(r);
   });
+  const ord=(S&&S.orders&&S.orders[dayId])||null;
+  if(ord&&ord.length){
+    const rank=id=>{ const i=ord.indexOf(id); return i<0?999:i; };
+    out.sort((a,b)=>rank(a.baseEx)-rank(b.baseEx));
+  }
   return out;
 }
 function sessionBlocks(sess){
@@ -1199,23 +1252,16 @@ function awardSession(sess,effort){
 function fmtXp(n){ n=Math.round((+n||0)*10)/10; return (Math.abs(n-Math.round(n))<0.05)?String(Math.round(n)):n.toFixed(1); }
 function openLevelInfo(){
   const L=levelState(), cur=stageSettings(L.n), nxt=L.n<LEVEL_MAX?stageSettings(L.n+1):null;
-  const pct=L.n>=LEVEL_MAX?100:clamp(Math.round(L.xp/L.need*100),0,100);
   openSheet(`<div class="sheet-hd"><div style="min-width:0">
       <div class="kicker">Your level</div>
       <h2 class="disp" style="font-size:38px;margin-top:4px">Level ${L.n} <span style="font-size:15px;font-family:var(--ui);font-weight:700;color:var(--muted);letter-spacing:0">${esc(bandFor(L.n).name)}</span></h2></div>
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="panel" style="margin-top:14px;padding:16px">
-      <div class="kicker">${L.n>=LEVEL_MAX?'Top level':'Toward Level '+(L.n+1)}</div>
-      <div class="between" style="margin-top:8px;align-items:baseline"><b style="font-size:22px;font-weight:800">${L.n>=LEVEL_MAX?'Peak':fmtXp(L.xp)+' / '+L.need}</b><span class="tiny muted">${L.n>=LEVEL_MAX?'Nothing above this':'points'}</span></div>
-      <div class="lvlbar"><i style="width:${pct}%"></i></div>
-    </div>
-    <p class="small muted" style="margin-top:14px">Your Level is one number for the whole routine, and it moves from what you finish, not from a calendar. A session where you got everything done and answered <b>Easy</b> moves faster. A partial session, or one that felt <b>Very hard</b>, moves slower.</p>
-    <p class="small muted" style="margin-top:10px">The pace adjusts itself. When levels come quickly the bar to the next one stretches; when it stops moving for a few sessions it shortens, so progress never stalls completely.</p>
-    <div class="panel" style="margin-top:16px;padding:14px">
       <div class="kicker">This level runs</div>
       <div class="small" style="margin-top:7px">${cur.sets} sets · ${repsText(cur)} reps · ${cur.rest}s rest</div>
-      ${nxt?`<div class="kicker" style="margin-top:12px">Level ${L.n+1} runs</div><div class="small" style="margin-top:7px">${nxt.sets} sets · ${repsText(nxt)} reps · ${nxt.rest}s rest</div>`:''}
+      ${nxt?`<div class="kicker" style="margin-top:14px">Level ${L.n+1} runs</div><div class="small" style="margin-top:7px">${nxt.sets} sets · ${repsText(nxt)} reps · ${nxt.rest}s rest</div>`:''}
     </div>
+    <p class="small muted" style="margin-top:14px">Each movement also has its own arrows on Today under Today's movements if you want it harder or easier than the level picks.</p>
     <div style="height:10px"></div>`);
 }
 
@@ -1388,7 +1434,8 @@ function suggest(exId,dayKey){
   const baseEx=b&&b.baseEx?b.baseEx:baseForDay(dayId,exId);
   const range=b?String(b.reps):'8–10';
   const m=range.match(/(\d+)\s*[–\-]\s*(\d+)/);
-  const lo=m?+m[1]:8, hi=m?+m[2]:10;
+  let lo=m?+m[1]:8, hi=m?+m[2]:10;
+  if(b&&b.cond){ const cm=range.match(/(\d+)/); if(cm){ lo=+cm[1]; hi=+cm[1]; } }
   const last=lastPerformance(baseEx===exId?exId:baseEx,dayKey);
   const inc=S.profile.units==='kg'?2.5:5;
   const band=isBandEx(baseEx);
@@ -1414,6 +1461,7 @@ function suggest(exId,dayKey){
    ===================================================================== */
 const $=id=>document.getElementById(id);
 let LIB={tab:'lift',q:'',muscle:'',near:false};
+let REORDER=false;
 let EQUIP_OPEN=false, STORE_OPEN=false;
 let REST_TICK=null;
 const ACCENTS=[
@@ -1892,21 +1940,6 @@ function applySwaps(sess){
 }
 
 /* ---------------- end-of-session effort ---------------- */
-function openEffort(key){
-  const s=S.sessions[key]; if(!s) return;
-  openSheet(`<div class="sheet-hd"><div style="min-width:0">
-      <div class="kicker">Session done</div>
-      <h2 class="disp" style="font-size:34px;margin-top:4px">How did that feel?</h2></div>
-    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <p class="small muted" style="margin-top:10px">This is how your Level reads the session. There is no wrong answer.</p>
-    <div class="qopts">
-      <button class="qopt" data-act="finish-rate" data-key="${esc(key)}" data-r="easy"><span class="qn"><b>Easy</b><small>Could have done more.</small></span><span class="chev">›</span></button>
-      <button class="qopt" data-act="finish-rate" data-key="${esc(key)}" data-r="ok"><span class="qn"><b>Right</b><small>Felt like the plan.</small></span><span class="chev">›</span></button>
-      <button class="qopt" data-act="finish-rate" data-key="${esc(key)}" data-r="hard"><span class="qn"><b>Very hard</b><small>Close to my limit.</small></span><span class="chev">›</span></button>
-    </div>
-    <div style="height:10px"></div>`);
-}
-
 function readyHTML(k){
   const dayId=dayForDate(k);
   if(!dayId){
@@ -1945,15 +1978,28 @@ function readyHTML(k){
       </details>
     </div>
     <div class="panel sect">
-      <div class="head"><h2>Today's movements</h2>${removedN?`<button class="tiny muted" data-act="restore-removed" style="text-decoration:underline">Restore removed</button>`:`<span class="tiny muted">${blocks.length} stations</span>`}</div>
-      ${blocks.map((b,i)=>{const e=EX[b.ex]||ST[b.ex];return `
-        <div class="moverow">
-          <button class="listrow move-main" data-act="open-ex" data-ex="${b.ex}">
-            <div style="min-width:0"><div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div></div>
-            <span class="moveset">${b.sets} × ${esc(b.reps)}</span>
-          </button>
-          <button class="moverow-x" data-act="remove-movement" data-ex="${b.baseEx}" aria-label="Remove ${esc(e?e.name:'movement')} from today"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
-        </div>`}).join('')}
+      <div class="head"><h2>Today's movements</h2>
+        <div class="move-tools">
+          ${removedN?`<button class="tiny muted" data-act="restore-removed" style="text-decoration:underline">Restore removed</button>`:`<span class="tiny muted">${blocks.length} stations</span>`}
+          <button class="chip chip--sm${REORDER?' is-on':''}" data-act="reorder-toggle" aria-pressed="${REORDER}">${REORDER?'Done':'Reorder'}</button>
+        </div>
+      </div>
+      ${REORDER?`<div class="note" style="margin:-4px 0 8px">Use the arrows to move a movement up or down. The order is kept for this day.</div>`:''}
+      ${blocks.map((b,i)=>{
+        const e=EX[b.ex]||ST[b.ex];
+        const ladder=ladderListFor(b.baseEx), curIx=Math.max(0,ladder.indexOf(b.ex)), len=ladder.length;
+        return `
+        <div class="swipe-row m-wrap" data-swipe-row>
+          <button class="swipe-del" data-act="remove-movement" data-ex="${b.baseEx}" aria-label="Remove ${esc(e?e.name:'movement')} from today">Delete</button>
+          <div class="moverow swiper">
+            <button class="listrow move-main" data-act="open-ex" data-ex="${b.ex}">
+              <div style="min-width:0"><div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div></div>
+            </button>
+            ${REORDER
+              ? `<div class="move-ctl"><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="-1" aria-label="Move ${esc(e?e.name:'movement')} up" ${i===0?'disabled':''}>↑</button><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="1" aria-label="Move ${esc(e?e.name:'movement')} down" ${i===blocks.length-1?'disabled':''}>↓</button></div>`
+              : `<div class="move-ctl"><span class="move-adj" role="group" aria-label="Difficulty for ${esc(e?e.name:'movement')}"><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="-1" aria-label="Easier variation" ${(len<2||curIx<=0)?'disabled':''}>‹</button><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="1" aria-label="Harder variation" ${(len<2||curIx>=len-1)?'disabled':''}>›</button></span><span class="moveset">${b.sets} × ${esc(b.reps)}</span></div>`}
+          </div>
+        </div>`;}).join('')}
     </div>
     <div class="panel sect">
       <details class="disc">
@@ -1988,16 +2034,25 @@ function activeHTML(k,sess){
   const tot=sessionTotals(sess);
 
   if(finished){
+    const eff=sess.effort||'';
     return `<div class="fade">
       ${todayTopHTML(sess)}
       <div class="station">
         <div class="station-ghost">OK</div>
-        <div class="kicker">Finished</div>
+        <div class="kicker">All stations done</div>
         <h1>Session complete.</h1>
         <div class="station-meta"><span class="tag">${tot.done} sets</span><span class="tag">${fmtDur(elapsed(sess))}</span></div>
-        <div class="grid2" style="margin-top:18px">
-          <button class="btn btn--primary" data-act="finish" data-key="${k}">Finish</button>
+        <div class="effort-block">
+          <div class="kicker">How did that feel?</div>
+          <div class="effort-opts" role="group" aria-label="How did that feel?">
+            <button type="button" class="effort-btn" data-act="set-effort" data-r="easy" aria-pressed="${eff==='easy'}">Easy</button>
+            <button type="button" class="effort-btn" data-act="set-effort" data-r="ok" aria-pressed="${eff==='ok'}">Right</button>
+            <button type="button" class="effort-btn" data-act="set-effort" data-r="hard" aria-pressed="${eff==='hard'}">Very hard</button>
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:16px">
           <button class="btn btn--ghost" data-act="summary" data-key="${k}">Review</button>
+          <button class="btn btn--primary" data-act="finish" data-key="${k}">Finish</button>
         </div>
       </div>
     </div>`;
@@ -2068,21 +2123,6 @@ function draftFor(sess,exId){
 function doneHTML(k,sess){
   const tot=sessionTotals(sess);
   const d=P[sess.dayId]||{title:'Session'};
-  if(sess.cancelled){
-    return `<div class="fade">
-      ${todayTopHTML(sess)}
-      <div class="station">
-        <div class="station-ghost">—</div>
-        <div class="kicker">${esc(dayName(k))} · ended early</div>
-        <h1>${esc(d.title||'Session')}</h1>
-        <p class="small muted" style="margin-top:8px">${tot.done} ${tot.done===1?'set':'sets'} kept. It doesn't count toward your week or Level until you finish it.</p>
-        <div class="grid2" style="margin-top:18px">
-          <button class="btn" data-act="summary" data-key="${k}">Review</button>
-          <button class="btn btn--primary" data-act="rate-session" data-key="${k}">Finish it</button>
-        </div>
-      </div>
-    </div>`;
-  }
   const next=nextTrainingDay(k);
   return `<div class="fade">
     ${todayTopHTML(sess)}
@@ -2091,7 +2131,7 @@ function doneHTML(k,sess){
       <div class="kicker">${esc(dayName(k))} · in the log</div>
       <h1>${esc(d.title||'Session')}</h1>
       <p class="small muted" style="margin-top:8px">${tot.done} sets · ${fmtDur(elapsed(sess))}.</p>
-      <div class="grid2" style="margin-top:18px">
+      <div class="grid2" style="margin-top:16px">
         <button class="btn" data-act="summary" data-key="${k}">Review</button>
         ${next?`<button class="btn btn--primary" data-act="preview-day" data-day="${next.slot}" data-key="${next.k}">Next: ${esc(WEEKDAY_NAMES[(parseKey(next.k).getDay()+6)%7])}</button>`:''}
       </div>
@@ -2299,7 +2339,10 @@ function viewYou(){
           ${EQUIP_GROUPS.map(g=>`<div class="kicker" style="margin-top:16px;margin-bottom:2px">${esc(g.title)}</div>
             ${g.items.map(([k,label])=>`<div class="listrow listrow--tight">
               <div class="nm">${esc(label)}</div>
-              <button class="toggle" role="switch" aria-checked="${S.equipment[k]!==false}" data-act="equip" data-k="${k}" aria-label="${esc(label)}"></button>
+              <div class="eq-actions">
+                <button class="equip-info" type="button" data-act="equip-info" data-k="${k}" data-label="${esc(label)}" aria-label="See what ${esc(label)} looks like"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.6" cy="10" r="1.4"/><path d="M4.5 17l4.6-4.4 3.2 3 2.6-2.4 4.6 4"/></svg></button>
+                <button class="toggle" role="switch" aria-checked="${S.equipment[k]!==false}" data-act="equip" data-k="${k}" aria-label="${esc(label)}"></button>
+              </div>
             </div>`).join('')}`).join('')}
         </div>
       </details>
@@ -2516,6 +2559,78 @@ function bandCtlHTML(){
       </div>
     </div>`;
 }
+/* ---------------- logger dock: inline snap wheels for weight and reps ---------------- */
+function dockWheelChoice(field){
+  const sess=S.sessions[todayKey()]; const b=sess?currentBlock(sess):null; if(!b) return null;
+  const d=draftFor(sess,b.ex), u=S.profile.units, cond=!!b.cond, band=isBandEx(b.ex);
+  if(field==='w'){
+    if(band){ const vals=BAND_COLORS.slice(); return {field:'w',title:'Band',kind:'band',unit:'',vals,cur:Math.max(0,vals.indexOf(d.w))}; }
+    const step=u==='kg'?2.5:5, max=u==='kg'?250:500, vals=[];
+    for(let v=0;v<=max+1e-6;v+=step) vals.push(Math.round(v*10)/10);
+    return {field:'w',title:'Weight',kind:'num',unit:u,vals,cur:clamp(Math.round((parseFloat(d.w)||0)/step),0,vals.length-1)};
+  }
+  if(cond){ const vals=[]; for(let v=5;v<=300;v+=5) vals.push(v); return {field:'r',title:'Time',kind:'num',unit:'',vals,cur:Math.round(clamp(parseFloat(d.r)||20,5,300)/5)-1}; }
+  const vals=[]; for(let v=1;v<=50;v++) vals.push(v);
+  return {field:'r',title:'Reps',kind:'num',unit:'',vals,cur:clamp(Math.round(parseFloat(d.r)||8)-1,0,vals.length-1)};
+}
+function dockWheelHTML(field){
+  const w=dockWheelChoice(field); if(!w) return '';
+  const lab=w.field==='w'?(w.kind==='band'?'Band':'Weight <span style="opacity:.55">'+esc(w.unit)+'</span>'):(w.title==='Time'?'Time':'Reps');
+  const items=w.vals.map((v,i)=>w.kind==='band'
+    ? `<div class="dw-item" data-i="${i}"><span class="banddot" style="--bc:${BAND_HEX[v]||'var(--muted)'}"></span>${esc(String(v))}</div>`
+    : `<div class="dw-item" data-i="${i}">${v}${w.unit?`<small>${esc(w.unit)}</small>`:''}</div>`).join('');
+  return `<div class="dwheel" data-field="${field}">
+    <div class="lab">${lab}</div>
+    <div class="dw-stage"><div class="dw-band" aria-hidden="true"></div>
+      <div class="dw-scroll" data-field="${field}" data-idx="-1" tabindex="0" role="listbox" aria-label="${esc(w.title)}"><div class="dw-pad"></div>${items}<div class="dw-pad"></div></div>
+    </div>
+  </div>`;
+}
+function paintDockWheel(sc,idx){
+  const items=sc.querySelectorAll('.dw-item');
+  items.forEach((it,i)=>{ const dist=Math.abs(i-idx); it.classList.toggle('sel',dist===0); it.style.opacity=dist===0?'1':dist===1?'0.42':'0.13'; it.style.transform=dist===0?'scale(1.06)':dist===1?'scale(0.93)':'scale(0.85)'; });
+  const act=items[idx]; if(act){ act.id='dw-'+sc.dataset.field+'-'+idx; sc.setAttribute('aria-activedescendant',act.id); }
+}
+function syncDockWheels(dock){
+  dock.querySelectorAll('.dw-scroll').forEach(sc=>{
+    const w=dockWheelChoice(sc.dataset.field); if(!w) return;
+    const sess=S.sessions[todayKey()], b=sess?currentBlock(sess):null;
+    if(b&&!sc._scrolling){
+      const d=draftFor(sess,b.ex), val=String(w.vals[w.cur]);
+      if(String(d[w.field]||'')!==val){ d[w.field]=val; save(); }
+    }
+    if(String(w.cur)!==sc.dataset.idx&&!sc._scrolling){
+      sc.dataset.idx=String(w.cur);
+      if(Math.abs(sc.scrollTop-w.cur*44)>1) sc.scrollTop=w.cur*44;
+      paintDockWheel(sc,w.cur);
+    } else if(sc.dataset.idx==='-1'){ paintDockWheel(sc,w.cur); }
+  });
+}
+function applyDockWheel(sc,idx){
+  const field=sc.dataset.field; const w=dockWheelChoice(field); if(!w) return;
+  const val=w.vals[idx]; if(val==null) return;
+  const sess=S.sessions[todayKey()]; const b=sess?currentBlock(sess):null; if(!b) return;
+  const d=draftFor(sess,b.ex); d[field]=String(val); save();
+}
+function onDockWheelScroll(sc){
+  const w=dockWheelChoice(sc.dataset.field); if(!w) return;
+  const idx=clamp(Math.round(sc.scrollTop/44),0,w.vals.length-1);
+  paintDockWheel(sc,idx);
+  if(sc.dataset.idx!==String(idx)){ sc.dataset.idx=String(idx); applyDockWheel(sc,idx); buzz(7); }
+  sc._scrolling=true;
+  clearTimeout(sc._t);
+  sc._t=setTimeout(()=>{
+    sc._scrolling=false;
+    const snap=idx*44;
+    if(Math.abs(sc.scrollTop-snap)>1.5){ try{ sc.scrollTo({top:snap,behavior:'smooth'}); }catch(e){ sc.scrollTop=snap; } }
+  },120);
+}
+document.addEventListener('scroll',ev=>{
+  const sc=ev.target&&ev.target.closest?ev.target.closest('.dw-scroll'):null; if(!sc) return;
+  if(sc._raf) return;
+  sc._raf=requestAnimationFrame(()=>{ sc._raf=0; onDockWheelScroll(sc); });
+},true);
+
 function syncDock(){
   const dock=$('dock');
   if(!dock) return;
@@ -2530,68 +2645,30 @@ function syncDock(){
   }
   const ent=ensureSets(sess,sess.dayId,b.ex);
   const doneN=ent.sets.filter(s=>s.done).length;
-  const d=draftFor(sess,b.ex), u=S.profile.units;
-  const cond=!!b.cond;
-  const band=isBandEx(b.ex);
-
-  // Rebuild when the station changes OR the mode flips; otherwise just repaint values, so
-  // focus and caret survive a re-render while someone is typing a number.
+  const u=S.profile.units, cond=!!b.cond, band=isBandEx(b.ex);
   const same=!!dock.querySelector('.logbtn')&&dock.dataset.ex===b.ex&&dock.dataset.cond===String(cond)&&dock.dataset.band===String(band);
   if(!same){
     dock.dataset.ex=b.ex; dock.dataset.cond=String(cond); dock.dataset.band=String(band);
     const exn2=(EX[b.ex]||ST[b.ex]||{name:b.ex}).name;
-    dock.innerHTML=cond?`
-      <div class="dock-hd">
+    const hd=`<div class="dock-hd">
         <div class="dock-title">
           <div class="dock-k"><em>Log:</em> ${esc(exn2)}</div>
           <div class="dock-sub" data-role="subset"></div>
         </div>
         <button class="dock-fold" data-act="dock-fold" aria-expanded="true" aria-label="Collapse logger"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button>
-      </div>
-      <div class="steppers">
-        <div class="stepper">
-          <div class="lab">Done</div>
-          <div class="ctl">
-            <button class="stepbtn" data-act="step" data-f="r" data-d="-1" aria-label="Less time">−</button>
-            <input id="inR" class="wheelinp" type="text" readonly inputmode="none" value="" data-wheel="r" data-f="r" aria-label="Minutes done. Opens the number wheel.">
-            <button class="stepbtn" data-act="step" data-f="r" data-d="1" aria-label="More time">+</button>
-          </div>
-        </div>
-        <div class="stepper">
-          <div class="lab">Note</div>
-          <div class="ctl">
-            <input id="inW" type="text" inputmode="text" value="" data-act="type" data-f="w" aria-label="Optional note, for example distance" placeholder="—">
-          </div>
-        </div>
-      </div>
-      <button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`:`
-      <div class="dock-hd">
-        <div class="dock-title">
-          <div class="dock-k"><em>Log:</em> ${esc(exn2)}</div>
-          <div class="dock-sub" data-role="subset"></div>
-        </div>
-        <button class="dock-fold" data-act="dock-fold" aria-expanded="true" aria-label="Collapse logger"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button>
-      </div>
-      <div class="steppers">
-        ${band?bandCtlHTML():weightCtlHTML(u)}
-        <div class="stepper">
-          <div class="lab">Reps</div>
-          <div class="ctl">
-            <button class="stepbtn" data-act="step" data-f="r" data-d="-1" aria-label="Fewer reps">−</button>
-            <input id="inR" class="wheelinp" type="text" readonly inputmode="none" value="" data-wheel="r" data-f="r" aria-label="Reps. Opens the number wheel.">
-            <button class="stepbtn" data-act="step" data-f="r" data-d="1" aria-label="More reps">+</button>
-          </div>
-        </div>
-      </div>
-      <button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`;
+      </div>`;
+    dock.innerHTML=cond
+      ? `${hd}<div class="dock-wheels"><div class="dwheel dnote"><div class="lab">Note</div><input id="inW" class="dnote-in" type="text" inputmode="text" value="" data-act="type" data-f="w" aria-label="Optional note, for example distance" placeholder="—"></div>${dockWheelHTML('r')}</div><button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`
+      : `${hd}<div class="dock-wheels">${dockWheelHTML('w')}${dockWheelHTML('r')}</div><button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`;
   }
-  const iw=$('inW'), ir=$('inR'), lb=dock.querySelector('.logbtn');
-  if(band){ const bn=$('bandName'); if(bn) bn.textContent=String(d.w||'—'); const bp=$('bandPill'); if(bp) bp.style.setProperty('--bc',BAND_HEX[d.w]||'var(--muted)'); }
-  else if(iw&&document.activeElement!==iw) iw.value=d.w;
-  if(ir&&document.activeElement!==ir) ir.value=cond?String(parseFloat(d.r)||''):d.r;
+  const iw=$('inW');
+  if(cond&&iw&&document.activeElement!==iw) iw.value=(draftFor(sess,b.ex).w||'');
+  dock.classList.add('on'); document.body.classList.add('hasdock');
+  syncDockWheels(dock);
   const setN=Math.min(doneN+1,b.sets);
   const sub=dock.querySelector('[data-role="subset"]');
   if(sub) sub.textContent=cond?`Set ${setN} of ${b.sets} · ${esc(String((b||{}).reps||''))}`:(band?`Set ${setN} of ${b.sets} · band`:`Set ${setN} of ${b.sets} · ${u}`);
+  const lb=dock.querySelector('.logbtn');
   if(lb) lb.textContent=cond?`Done ${setN} of ${b.sets}`:`Log set ${setN} of ${b.sets}`;
   const mini=dock.classList.contains('mini');
   const fold=dock.querySelector('.dock-fold');
@@ -2601,125 +2678,59 @@ function syncDock(){
   measureChrome();
 }
 
-/* ---------------- number wheel: native scroll-snap picker (weight / reps / time) ---------------- */
-const WHL_H=44;
-let whl=null, whlWinY=0;
-function wheelConfig(field){
-  const sess=S.sessions[todayKey()]; const b=sess?currentBlock(sess):null; if(!b) return null;
-  const d=draftFor(sess,b.ex), u=S.profile.units, cond=!!b.cond;
-  if(field==='w'){
-    if(isBandEx(b.ex)) return null;
-    const step=u==='kg'?2.5:5, max=u==='kg'?250:500;
-    const vals=[]; for(let v=0;v<=max+1e-6;v+=step) vals.push(Math.round(v*10)/10);
-    return {field,title:'Weight',unit:u,vals,cur:clamp(Math.round((parseFloat(d.w)||0)/step),0,vals.length-1),step};
-  }
-  if(cond){
-    const vals=[]; for(let v=5;v<=300;v+=5) vals.push(v);
-    const cur=clamp(Math.round((parseFloat(d.r)||20)/5)*5,5,300);
-    return {field,title:'Time done',unit:'min',vals,cur:Math.round(cur/5)-1,step:5};
-  }
-  const vals=[]; for(let v=1;v<=50;v++) vals.push(v);
-  return {field,title:'Reps',unit:'',vals,cur:clamp(Math.round(parseFloat(d.r)||8)-1,0,vals.length-1),step:1};
+/* ---------------- equipment thumbnails (inline pictograms) ---------------- */
+const EQ_SVG=(inner)=>`<svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const EQUIP_ART={
+  dumbbell:EQ_SVG(`<path d="M36 40h48"/><rect x="24" y="24" width="12" height="32" rx="3"/><rect x="12" y="29" width="8" height="22" rx="3"/><rect x="84" y="24" width="12" height="32" rx="3" stroke="var(--signal)"/><rect x="100" y="29" width="8" height="22" rx="3" stroke="var(--signal)"/>`),
+  barbell:EQ_SVG(`<path d="M30 40h60"/><rect x="20" y="18" width="8" height="44" rx="2.5"/><rect x="10" y="24" width="6" height="32" rx="2.5"/><rect x="92" y="18" width="8" height="44" rx="2.5" stroke="var(--signal)"/><rect x="104" y="24" width="6" height="32" rx="2.5" stroke="var(--signal)"/>`),
+  'ez-bar':EQ_SVG(`<path d="M26 40l8-6 6 12 6-12 6 12 6-12 6 12 6-12 6 12 6-6"/><rect x="12" y="30" width="8" height="20" rx="2.5"/><rect x="100" y="30" width="8" height="20" rx="2.5" stroke="var(--signal)"/>`),
+  bench:EQ_SVG(`<rect x="22" y="34" width="76" height="9" rx="3"/><path d="M34 43v18M86 43v18M30 61h68"/><path d="M22 34c0-6 6-6 8-2" stroke="var(--signal)"/>`),
+  rack:EQ_SVG(`<path d="M30 14v56M90 14v56M30 20h60"/><path d="M22 26h76" stroke="var(--signal)"/><rect x="16" y="20" width="7" height="14" rx="2"/><rect x="97" y="20" width="7" height="14" rx="2"/><path d="M26 70h8M86 70h8"/>`),
+  kettlebell:EQ_SVG(`<circle cx="60" cy="50" r="20"/><path d="M48 34c0-16 24-16 24 0" stroke="var(--signal)"/><path d="M46 66c8 5 20 5 28 0"/>`),
+  band:EQ_SVG(`<path d="M24 50c10-24 62-24 72 0" stroke="var(--signal)"/><path d="M24 50c0 10 12 10 14 0M96 50c0 10-12 10-14 0"/><path d="M40 40c8 6 32 6 40 0" stroke-dasharray="3 5"/>`),
+  plates:EQ_SVG(`<circle cx="44" cy="44" r="24"/><circle cx="44" cy="44" r="7" stroke="var(--signal)"/><circle cx="82" cy="36" r="18"/><circle cx="82" cy="36" r="5"/>`),
+  'leg-press':EQ_SVG(`<path d="M18 62l38-40M18 62h30"/><path d="M52 26l38-8 8 26-38 10z" stroke="var(--signal)"/><path d="M34 58l18-20 16 10"/><circle cx="70" cy="52" r="4"/>`),
+  'hack-squat':EQ_SVG(`<path d="M26 68L54 14M26 68h30"/><path d="M52 24l30 16" stroke="var(--signal)"/><rect x="56" y="20" width="26" height="8" rx="3" transform="rotate(24 56 20)"/><path d="M40 60l20 6 14-10"/>`),
+  'leg-ext':EQ_SVG(`<rect x="18" y="40" width="34" height="10" rx="3"/><path d="M26 50v16M44 50v16"/><path d="M52 44h16l6 22 16 8" stroke="var(--signal)"/><circle cx="62" cy="36" r="8"/>`),
+  'leg-curl':EQ_SVG(`<rect x="20" y="30" width="48" height="10" rx="4"/><path d="M28 40v24M58 40v24"/><path d="M68 35l18 8-6 20" stroke="var(--signal)"/><circle cx="86" cy="52" r="8"/>`),
+  'calf-machine':EQ_SVG(`<path d="M40 12v56M80 12v56M40 18h40"/><path d="M34 34h52" stroke="var(--signal)"/><ellipse cx="60" cy="68" rx="26" ry="5"/><path d="M52 34l8 22 8-22"/>`),
+  'chest-press':EQ_SVG(`<path d="M24 64V22h18l22 18"/><path d="M64 40h26" stroke="var(--signal)"/><path d="M82 34v12M72 36v8"/><rect x="38" y="48" width="32" height="9" rx="3"/><path d="M46 57v10M62 57v10"/>`),
+  'pec-deck':EQ_SVG(`<path d="M60 16v52M30 30l30 16 30-16"/><path d="M30 30c-8 12 4 22 12 16M90 30c8 12-4 22-12 16" stroke="var(--signal)"/><circle cx="60" cy="26" r="7"/><rect x="48" y="46" width="24" height="8" rx="3"/>`),
+  'shoulder-machine':EQ_SVG(`<rect x="38" y="46" width="44" height="10" rx="3"/><path d="M46 56v16M74 56v16M60 20v30"/><path d="M34 24h52" stroke="var(--signal)"/><path d="M34 24v10M86 24v10"/><circle cx="60" cy="30" r="7"/>`),
+  preacher:EQ_SVG(`<path d="M22 64h76"/><path d="M28 64L58 26" stroke="var(--signal)"/><path d="M58 26l18 8-8 16-18-8z"/><path d="M68 40l14 16"/><circle cx="84" cy="58" r="4"/>`),
+  'hip-machine':EQ_SVG(`<path d="M36 60V30M84 60V30M36 36h48"/><circle cx="60" cy="24" r="8"/><path d="M50 48l-14 16M70 48l14 16" stroke="var(--signal)"/><rect x="42" y="44" width="36" height="8" rx="3"/>`),
+  cable:EQ_SVG(`<rect x="44" y="10" width="32" height="60" rx="4"/><path d="M60 20v18" stroke="var(--signal)"/><circle cx="60" cy="30" r="5"/><path d="M60 38v14M46 66h28"/>`),
+  pullup:EQ_SVG(`<path d="M22 20v50M98 20v50M22 20h76"/><circle cx="60" cy="38" r="7"/><path d="M44 38l10-14M76 38l-10-14" stroke="var(--signal)"/><path d="M60 45v16"/>`),
+  plyo:EQ_SVG(`<path d="M26 30h68v34H26z"/><path d="M26 30l14-12h44l10 12" stroke="var(--signal)"/><path d="M40 18v12M54 18v12M68 18v12M82 18v12"/>`),
+  treadmill:EQ_SVG(`<path d="M14 62h66l14-40"/><rect x="20" y="52" width="54" height="8" rx="3"/><path d="M82 22h20v14H82z" stroke="var(--signal)"/><path d="M26 46l38-24" stroke-dasharray="3 5"/>`),
+  rower:EQ_SVG(`<path d="M14 58h92"/><circle cx="34" cy="44" r="14"/><path d="M34 30v28M20 44h28" stroke="var(--signal)"/><path d="M48 44l30 8"/><rect x="78" y="44" width="14" height="8" rx="3"/><path d="M56 52v8M86 52v8"/>`),
+  'assault-bike':EQ_SVG(`<circle cx="34" cy="46" r="20"/><circle cx="34" cy="46" r="7" stroke="var(--signal)"/><path d="M34 26v40M14 46h40M20 32l28 28M48 32L20 60"/><path d="M54 46l22-18 14 6M84 34l10 14"/><path d="M70 52h18"/>`),
+  sled:EQ_SVG(`<path d="M26 50h56l-8 16H34z"/><path d="M56 24v26" stroke="var(--signal)"/><path d="M46 24h20M14 72h92" stroke-dasharray="4 5"/><path d="M82 50l14-8"/>`),
+  ropes:EQ_SVG(`<path d="M16 46c10-20 18 20 28 0s18 20 28 0 18 20 28 0" stroke="var(--signal)"/><path d="M14 34v20M104 34v20"/><path d="M14 26v8M104 26v8"/>`),
+  'ab-wheel':EQ_SVG(`<circle cx="60" cy="46" r="20"/><circle cx="60" cy="46" r="6"/><path d="M34 46l-16-8M86 46l16-8" stroke="var(--signal)"/><path d="M18 38l-6-6M102 38l6-6"/>`),
+  't-bar':EQ_SVG(`<path d="M24 64L86 22"/><circle cx="92" cy="18" r="7" stroke="var(--signal)"/><path d="M50 46l14 12"/><circle cx="48" cy="40" r="9"/><circle cx="62" cy="60" r="9"/><path d="M24 64l-6 6"/>`),
+  _generic:EQ_SVG(`<rect x="24" y="24" width="72" height="32" rx="6"/><path d="M36 40h48" stroke="var(--signal)"/>`)
+};
+function closeEquipInfo(){
+  const el=document.getElementById('equipPop');
+  if(el){ if(el._key) document.removeEventListener('keydown',el._key); el.remove(); }
 }
-function openWheel(field){
-  const cfg=wheelConfig(field); if(!cfg) return;
-  if(whl) closeWheel(false);
-  const sess=S.sessions[todayKey()]; const b=currentBlock(sess); const d=draftFor(sess,b.ex);
-  const orig=(d[field]==null||d[field]==='')?'':String(d[field]);
-  const canVibrate=(typeof navigator!=='undefined'&&typeof navigator.vibrate==='function');
-  const wrap=document.createElement('div'); wrap.className='whl-wrap'; wrap.id='whlWrap';
-  wrap.innerHTML=`<div class="whl-scrim" data-whl="cancel"></div>
-    <div class="whl-panel" role="dialog" aria-modal="true" aria-label="${esc(cfg.title)}">
-      <div class="whl-hd"><button type="button" class="whl-btn" data-whl="cancel">Cancel</button><b>${esc(cfg.title)}</b><button type="button" class="whl-btn whl-btn--done" data-whl="done">Done</button></div>
-      <div class="whl-stage">
-        <div class="whl-band" aria-hidden="true"></div>
-        <div class="whl-scroll" id="whlScroll" tabindex="0" role="listbox" aria-label="${esc(cfg.title)}">
-          <div class="whl-pad"></div>
-          ${cfg.vals.map((v,i)=>`<div class="whl-item" id="whl-opt-${i}" role="option" data-i="${i}">${v}${cfg.unit?`<small>${esc(cfg.unit)}</small>`:''}</div>`).join('')}
-          <div class="whl-pad"></div>
-        </div>
-      </div>
-      <div class="whl-hint">Scroll to choose${canVibrate?' · ticks on each step':''}</div>
+function openEquipInfo(key,label){
+  closeEquipInfo();
+  const art=EQUIP_ART[key]||EQUIP_ART._generic;
+  const d=document.createElement('div'); d.id='equipPop'; d.className='eqpop';
+  d.innerHTML=`<div class="eqpop-scrim"></div>
+    <div class="eqpop-card" role="dialog" aria-modal="true" aria-label="${esc(label)}">
+      <button type="button" class="eqpop-x" aria-label="Close">×</button>
+      <div class="eqpop-art">${art}</div>
+      <div class="eqpop-name">${esc(label)}</div>
+      <div class="eqpop-hint">Tap anywhere to close</div>
     </div>`;
-  whlWinY=window.scrollY||0;
-  document.body.style.overflow='hidden';
-  document.body.appendChild(wrap);
-  const sc=wrap.querySelector('#whlScroll');
-  whl={field,cfg,sc,orig,sel:cfg.cur,raf:0,timer:null};
-  sc.scrollTop=cfg.cur*WHL_H;
-  paintWheel();
-  sc.addEventListener('scroll',()=>{
-    if(!whl||whl.raf) return;
-    whl.raf=requestAnimationFrame(()=>{ whl.raf=0; paintWheel(); });
-  },{passive:true});
-  sc.addEventListener('keydown',ev=>{
-    if(!whl) return;
-    if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){
-      ev.preventDefault();
-      const dir=ev.key==='ArrowUp'?-1:1;
-      const ni=clamp(whl.sel+dir,0,whl.cfg.vals.length-1);
-      try{ sc.scrollTo({top:ni*WHL_H,behavior:'smooth'}); }catch(e){ sc.scrollTop=ni*WHL_H; }
-    } else if(ev.key==='Escape'){ ev.preventDefault(); closeWheel(true); }
-  });
-  wrap.addEventListener('click',ev=>{
-    const b=ev.target.closest('[data-whl]'); if(!b) return;
-    closeWheel(b.dataset.whl==='cancel');
-  });
-  try{ sc.focus({preventScroll:true}); }catch(e){}
-  requestAnimationFrame(()=>{ try{ window.scrollTo(0,whlWinY); }catch(e){} });
+  d.addEventListener('click',ev=>{ ev.preventDefault(); closeEquipInfo(); });
+  d._key=ev=>{ if(ev.key==='Escape') closeEquipInfo(); };
+  document.addEventListener('keydown',d._key);
+  document.body.appendChild(d);
 }
-function paintWheel(){
-  if(!whl) return;
-  const {sc,cfg}=whl;
-  const idx=clamp(Math.round(sc.scrollTop/WHL_H),0,cfg.vals.length-1);
-  const items=sc.querySelectorAll('.whl-item');
-  items.forEach((it,i)=>{
-    const dist=Math.abs(i-idx);
-    it.classList.toggle('sel',dist===0);
-    it.classList.toggle('near',dist===1);
-    it.style.opacity=dist===0?'1':dist===1?'0.55':dist===2?'0.28':dist===3?'0.12':'0.04';
-    it.style.transform=dist===0?'scale(1.08)':dist===1?'scale(0.97)':'scale(0.92)';
-  });
-  sc.setAttribute('aria-activedescendant','whl-opt-'+idx);
-  if(whl.sel!==idx){ whl.sel=idx; setWheelValue(idx,true); }
-}
-function setWheelValue(idx,haptic){
-  if(!whl) return;
-  const val=whl.cfg.vals[idx];
-  const sess=S.sessions[todayKey()]; const b=sess?currentBlock(sess):null; if(!b) return;
-  const d=draftFor(sess,b.ex);
-  d[whl.field]=String(val);
-  const inp=$(whl.field==='w'?'inW':'inR');
-  if(inp) inp.value=(b.cond&&whl.field==='r')?String(parseFloat(d[whl.field])||''):String(d[whl.field]);
-  save();
-  if(haptic) buzz(7);
-}
-function closeWheel(cancel){
-  if(!whl) return;
-  const w=whl; whl=null;
-  if(w.timer){ clearTimeout(w.timer); w.timer=null; }
-  if(w.raf){ cancelAnimationFrame(w.raf); w.raf=0; }
-  if(cancel){
-    const sess=S.sessions[todayKey()]; const b=sess?currentBlock(sess):null;
-    if(b){
-      const d=draftFor(sess,b.ex);
-      d[w.field]=w.orig===''?'':String(w.orig);
-      const inp=$(w.field==='w'?'inW':'inR');
-      if(inp) inp.value=(b.cond&&w.field==='r')?String(parseFloat(d[w.field])||''):String(d[w.field]);
-      save();
-    }
-  }
-  const el=document.getElementById('whlWrap'); if(el) el.remove();
-  const sheetOpen=$('sheet')&&$('sheet').classList.contains('on');
-  if(!sheetOpen){ document.body.style.overflow=''; try{ window.scrollTo(0,whlWinY||0); }catch(e){} }
-  if($('inW')||$('inR')) syncDock();
-}
-document.addEventListener('click',ev=>{
-  const inp=ev.target.closest&&ev.target.closest('input[data-wheel]');
-  if(!inp) return;
-  ev.preventDefault();
-  openWheel(inp.dataset.wheel);
-});
 
 /* ---------------- render ---------------- */
 const ROUTES=['today','library','progress','you'];
@@ -2730,6 +2741,7 @@ function route(){
 let lastRenderRoute=null;
 function render(){
   const r=route();
+  if(r!=='today') REORDER=false;
   if(S&&S.sessions) Object.values(S.sessions).forEach(s=>{ if(s&&s.autoSwaps&&s.autoSwaps.length) applySwaps(s); });
   if(QS||!S.profile.onboarded){
     if(!QS) QS=newQuestionnaire(false);
@@ -2942,7 +2954,41 @@ document.addEventListener('click',ev=>{
       break;
     }
     case 'preview-day': { openDayPreview(el.dataset.day,el.dataset.key||k); break; }
-    case 'rate-session': { openEffort(el.dataset.key||k); break; }
+    case 'set-effort': {
+      if(!sess) break;
+      sess.effort=el.dataset.r||'ok';
+      save(); render(); buzz(8);
+      break;
+    }
+    case 'ex-rung': {
+      const base=el.dataset.base, dir=+el.dataset.d;
+      const dayId=dayForDate(k)||(sess&&sess.dayId); if(!dayId) break;
+      const ladder=ladderListFor(base); if(ladder.length<2) break;
+      const lv=levelOf();
+      let cur=ladder.indexOf(variantFor(base,lv)); if(cur<0) cur=0;
+      const next=clamp(cur+dir,0,ladder.length-1);
+      if(next===cur){ toast(dir<0?'That is the easiest option here.':'That is the hardest option here.'); break; }
+      S.levels[base]=Object.assign({},S.levels[base]||{},{rung:next});
+      if(next===levelRungIndex(base,lv)) delete S.levels[base].rung;
+      save(); render(); buzz(8);
+      break;
+    }
+    case 'reorder-toggle': { REORDER=!REORDER; render(); break; }
+    case 'order-move': {
+      const base=el.dataset.base, dir=+el.dataset.d;
+      const dayId=dayForDate(k)||(sess&&sess.dayId); if(!dayId) break;
+      const curBlocks=sessionBlocks(sess?{dayId:sess.dayId,maxBlocks:sess.maxBlocks,removed:sess.removed||[]}:{dayId,removed:[]});
+      const ids=curBlocks.map(b=>b.baseEx);
+      let ord=(S.orders&&S.orders[dayId]&&S.orders[dayId].slice())||ids.slice();
+      ids.forEach(id=>{ if(!ord.includes(id)) ord.push(id); });
+      const i=ord.indexOf(base), j=i+dir;
+      if(i<0||j<0||j>=ord.length) break;
+      [ord[i],ord[j]]=[ord[j],ord[i]];
+      S.orders=Object.assign({},S.orders||{}); S.orders[dayId]=ord;
+      save(); render(); buzz(8);
+      break;
+    }
+    case 'equip-info': { openEquipInfo(el.dataset.k, el.dataset.label||el.dataset.k); break; }
     case 'step': {
       if(!sess) break;
       const b=currentBlock(sess); if(!b) break;
@@ -2981,7 +3027,7 @@ document.addEventListener('click',ev=>{
         const still=ent.sets.some(s=>!s.done);
         render();
         buzz(20);
-        toast(w?`Set ${i+1} · ${Math.round(r)} min · ${w}`:`Set ${i+1} · ${Math.round(r)} min done`);
+        toast(w?`Set ${i+1} · ${w}`:`Set ${i+1} done`);
         break;
       }
       const wnum=parseFloat(d.w);
@@ -3052,28 +3098,26 @@ document.addEventListener('click',ev=>{
     }
     case 'cancel': {
       if(!sess) break;
-      if(!confirm('End this session early? Sets you already logged are kept.')) break;
-      sess.endedAt=Date.now(); sess.cancelled=true; clearRest();
-      save(); render(); toast('Ended early. Tap "Finish it" to rate it and count it.');
+      if(!confirm('Cancel this session? Nothing you logged will be saved.')) break;
+      delete S.sessions[k];
+      clearRest();
+      save(); render(); toast('Session discarded.');
       break;
     }
     case 'finish': {
       const key=el.dataset.key||k, s=S.sessions[key]; if(!s) break;
-      openEffort(key);
-      break;
-    }
-    case 'finish-rate': {
-      const key=el.dataset.key, s=S.sessions[key]; if(!s) break;
-      if(!s.endedAt) s.endedAt=Date.now();
-      s.effort=el.dataset.r||'ok';
-      delete s.cancelled;
-      const res=awardSession(s,s.effort);
-      clearRest();
-      save(); closeSheet(); render(); openSummary(key);
-      if(res.skipped) toast('Nothing logged, so no progress this time.');
-      else if(res.top) toast('Top level. The work stays.');
-      else if(res.leveled) toast('Level '+res.level+' reached. Sessions step up from here.');
-      else toast('Saved. '+fmtXp(res.pts)+' toward Level '+(res.level+1)+'.');
+      if(!s.endedAt){
+        if(!s.effort) s.effort='ok';
+        s.endedAt=Date.now();
+        const res=awardSession(s,s.effort);
+        s._res=res;
+        clearRest();
+        save(); render(); openSummary(key);
+        if(res.skipped) toast('Nothing logged, so no progress this time.');
+        else if(res.top) toast('Top level. The work stays.');
+        else if(res.leveled) toast('Level '+res.level+' reached.');
+        else toast('Saved.');
+      } else { save(); render(); openSummary(key); }
       break;
     }
     case 'store-device': {
