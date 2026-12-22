@@ -846,6 +846,16 @@ function normalize(o){
   o.top=Object.assign(b.top,o.top||{});
   if(o.top.type==='music') o.top.type='none';
   o.plan=(o.plan&&typeof o.plan==='object')?o.plan:null;
+  if(o.plan){
+    if(o.plan.goal&&!GOALS[o.plan.goal]) o.plan.goal='';
+    if(Array.isArray(o.plan.schedule)){
+      o.plan.schedule=o.plan.schedule.map(v=>(v&&P[v])?v:'').slice(0,7);
+      while(o.plan.schedule.length<7) o.plan.schedule.push('');
+    } else { o.plan.schedule=null; }
+    o.plan.days=clamp(+o.plan.days||((o.plan.schedule||[]).filter(Boolean).length)||3,2,5);
+    o.plan.minutes=+o.plan.minutes||45;
+  }
+  Object.values(o.sessions).forEach(s=>{ if(s&&typeof s==='object'&&s.maxBlocks==null) s.maxBlocks=0; });
   o.level=Object.assign({n:1,xp:0,need:3,since:0},o.level||{});
   o.level.n=clamp(o.level.n|0,1,10); o.level.need=clamp(o.level.need==null?3:+o.level.need,2,6);
   /* old broad Machine toggle carried over: switch the split machine toggles off too */
@@ -953,7 +963,8 @@ function presetSource(exId){
 function stageSettings(lv){ return goalAdjust(levelCurve(lv)); }
 function ladderFor(exId){ return (D.ladders&&D.ladders[exId])||[]; }
 function variantFor(exId,lv){
-  const ladder=[...new Set([exId,...ladderFor(exId)])].filter(id=>EX[id]||ST[id]);
+  const src=ladderFor(exId);
+  const ladder=[...new Set(src.length?src:[exId])].filter(id=>EX[id]||ST[id]);
   if(ladder.length<2) return exId;
   const n=(clamp(lv|0,LEVEL_MIN,LEVEL_MAX)-1)/(LEVEL_MAX-1);
   return ladder[Math.round(n*(ladder.length-1))];
@@ -963,23 +974,63 @@ function repsText(cfg){
   const lo=Math.max(1,+cfg.repLo||8), hi=Math.max(lo,+cfg.repHi||lo);
   return lo===hi?String(lo):String(lo)+'–'+String(hi);
 }
+function lvBoundedVariant(exId,lv){
+  const v=variantFor(exId,lv);
+  if(!isBlocked(v)) return v;
+  const src=ladderFor(exId);
+  const ladder=[...new Set(src.length?src:[exId])].filter(id=>(EX[id]||ST[id])&&!isBlocked(id));
+  return ladder[0]||exId;
+}
 function resolveBlock(dayId,exId){
   const base=blockFor(dayId,exId);
   if(!base) return null;
+  const day=P[dayId]||{};
+  const isStrength=(day.kind||'strength')==='strength';
   const st=lvState(base.ex);
   const cfg=st.custom?{...st.custom}:{...stageSettings(st.lv)};
-  const variant=variantFor(base.ex,st.lv);
   const cond=isCondBlock(base);
-  const block={...base,ex:variant,baseEx:base.ex,sets:cfg.sets,rest:cfg.rest||0,note:base.note||'',lvl:st.lv,custom:st.custom||null,customPreset:st.customPreset||'',presetName:st.customPreset||(st.custom?'Custom':''),cond};
-  if(cond){ block.reps=base.reps; } else { block.reps=repsText(cfg); }
+  /* The Level reshapes strength days only. Recovery days and timed blocks keep the program's numbers. */
+  const variant=(isStrength&&!cond)?lvBoundedVariant(base.ex,st.lv):base.ex;
+  const block={...base,ex:variant,baseEx:base.ex,note:base.note||'',lvl:st.lv,custom:st.custom||null,customPreset:st.customPreset||'',presetName:st.customPreset||(st.custom?'Custom':''),cond};
+  if(cond||!isStrength){ block.sets=1; block.rest=base.rest||(cond?60:45); block.reps=base.reps; }
+  else { block.sets=cfg.sets; block.rest=cfg.rest||0; block.reps=repsText(cfg); }
   block.effectiveReps=block.reps;
   return block;
 }
-function blocksForDay(dayId){ return (P[dayId]?P[dayId].blocks:[]).map(b=>resolveBlock(dayId,b.ex)).filter(Boolean); }
+function resolveVariantUnique(baseEx,lv,seen){
+  const src=ladderFor(baseEx);
+  const ladder=[...new Set(src.length?src:[baseEx])].filter(id=>EX[id]||ST[id]);
+  if(!ladder.length) return baseEx;
+  const n=(clamp(lv|0,LEVEL_MIN,LEVEL_MAX)-1)/(LEVEL_MAX-1);
+  const start=Math.round(n*(ladder.length-1));
+  const baseIx=Math.max(0,ladder.indexOf(baseEx));
+  const rest=[...Array(ladder.length).keys()].filter(i=>i!==start&&i!==baseIx).sort((a,b)=>Math.abs(a-start)-Math.abs(b-start));
+  const order=[start,baseIx,...rest].filter((v,i,arr)=>v>=0&&arr.indexOf(v)===i);
+  for(const i of order){ const id=ladder[i]; if(!isBlocked(id)&&!seen.has(id)) return id; }
+  return baseEx;
+}
+function blocksForDay(dayId){
+  const day=P[dayId]; if(!day) return [];
+  const out=[], seen=new Set();
+  const isStrength=(day.kind||'strength')==='strength';
+  day.blocks.forEach(raw=>{
+    let r=resolveBlock(dayId,raw.ex);
+    if(!r) return;
+    if(seen.has(r.ex)&&isStrength&&!r.cond){
+      const uniq=resolveVariantUnique(raw.ex,r.lvl,seen);
+      if(uniq!==r.ex) r=Object.assign({},r,{ex:uniq});
+    }
+    if(seen.has(r.ex)) return;
+    seen.add(r.ex); out.push(r);
+  });
+  return out;
+}
 function sessionBlocks(sess){
   const dayId=sess?sess.dayId:null;
   let res=blocksForDay(dayId);
-  const maxN=(sess&&sess.maxBlocks!=null)?sess.maxBlocks:planMaxBlocks(dayId);
+  /* Sessions recorded before planned trimming existed are never trimmed retroactively. */
+  const historical=sess&&sess.maxBlocks==null&&(sess.startedAt||sess.endedAt);
+  const maxN=(sess&&sess.maxBlocks!=null)?sess.maxBlocks:(historical?0:planMaxBlocks(dayId));
   if(maxN&&res.length>maxN) res=res.slice(0,maxN);
   const rem=(sess&&sess.removed)||[];
   return rem.length?res.filter(b=>!rem.includes(b.baseEx)&&!rem.includes(b.ex)):res;
@@ -1015,10 +1066,12 @@ function levelTag(exId){
   const label=stageLabel(exId);
   return label.custom?`<span class="tag tag--sig">${esc(label.text)}</span>`:`<span class="tag">${esc(label.text)}</span>`;
 }
-function openLevel(id){
+function openLevel(id,keep){
   const e=EX[id]||ST[id]; if(!e) return;
   const st=lvState(id), cfg=st.custom||stageSettings(st.lv);
   const current=variantFor(id,st.lv);
+  let timed=false, timedReps='';
+  for(const d of Object.keys(P)){ const raw=rawBlockFor(d,id); if(raw){ timed=isCondBlock(raw); timedReps=raw.reps||''; break; } }
   openSheet(`<div class="sheet-hd"><div style="min-width:0">
       <div class="kicker">Sets, reps & rest</div>
       <h2 class="disp" style="font-size:34px;margin-top:4px">${esc(e.name)}</h2></div>
@@ -1027,7 +1080,7 @@ function openLevel(id){
     <div class="panel" style="margin-top:16px;padding:16px">
       <div class="between"><div><div class="kicker">${st.custom||st.customPreset?'Custom setup':'Level '+st.lv+' standard'}</div>
       <div class="stage-now">${st.custom||st.customPreset?esc(st.customPreset||'Custom'):('Level '+st.lv+' · '+bandFor(st.lv).name)}</div>
-      <div class="small muted" style="margin-top:5px">${esc((EX[current]||ST[current]||e).name)} · ${cfg.sets} × ${repsText(cfg)} · ${cfg.rest}s rest</div></div></div>
+      <div class="small muted" style="margin-top:5px">${esc((EX[current]||ST[current]||e).name)} · ${cfg.sets} × ${timed?esc(timedReps):repsText(cfg)} · ${cfg.rest}s rest</div></div></div>
     </div>
     <div class="kicker" style="margin-top:20px">Presets</div>
     <p class="tiny muted" style="margin-top:7px">A preset saves the sets, reps and rest as your Custom setup.</p>
@@ -1037,9 +1090,10 @@ function openLevel(id){
     </div>
     <div class="panel" style="margin-top:16px;padding:16px">
       <div class="kicker">Custom work</div>
+      ${timed?`<p class="tiny muted" style="margin-top:7px">Timed movement — reps come from the program.</p>`:''}
       ${st.custom?`<div class="custom-note">Now Custom. Your Level keeps changing for everything else; this movement stays on these numbers until you clear it.</div>`:`<p class="tiny muted" style="margin-top:7px">Start from a preset above, or edit the numbers directly.</p>`}
-      ${['sets','repLo','repHi','rest'].map((field,ix)=>{
-        const label=['Sets','Reps low','Reps high','Rest seconds'][ix];
+      ${['sets','repLo','repHi','rest'].filter(f=>!timed||f==='sets'||f==='rest').map(field=>{
+        const label={sets:'Sets',repLo:'Reps low',repHi:'Reps high',rest:'Rest seconds'}[field];
         const step=field==='rest'?15:1;
         return `<div class="custom-row">
           <span class="small" style="flex:1">${label}</span>
@@ -1050,7 +1104,7 @@ function openLevel(id){
       <button class="btn btn--block" style="margin-top:14px" data-act="lv-save-preset" data-ex="${id}">Save this Custom setup</button>
       ${st.custom?`<button class="btn btn--ghost btn--block" style="margin-top:8px" data-act="lv-clear-custom" data-ex="${id}">Return to Level ${st.lv}</button>`:''}
     </div>
-    <div style="height:10px"></div>`);
+    <div style="height:10px"></div>`, keep);
 }
 
 /* ---------------- adaptive level progress ----------------
@@ -1060,18 +1114,14 @@ function openLevel(id){
 const EFFORT_LABEL={easy:'Easy',ok:'Right',hard:'Very hard'};
 function sessionDoneRatio(sess){
   if(!sess) return 0;
-  const blocks=sessionBlocks(sess); let total=0,done=0;
-  blocks.forEach(b=>{
-    const e=sess.entries&&sess.entries[b.ex]; if(e&&e.skipped) return;
-    total+=b.sets;
-    if(e) done+=e.sets.filter(x=>x.done).length;
-  });
-  return total?clamp(done/total,0,1):0;
+  const t=sessionTotals(sess);
+  return t.total?clamp(t.done/t.total,0,1):0;
 }
 function awardSession(sess,effort){
   const L=levelState();
   if(L.n>=LEVEL_MAX){ L.since++; return {leveled:false,level:L.n,pts:0,top:true}; }
   const ratio=sessionDoneRatio(sess);
+  if(!ratio) return {leveled:false,level:L.n,pts:0,skipped:true};
   const eMul={easy:1.25,ok:1.0,hard:0.65}[effort]||1;
   const pts=Math.round(Math.max(0.25,Math.min(1.25,ratio*eMul))*100)/100;
   L.xp=Math.round((L.xp+pts)*100)/100;
@@ -1122,6 +1172,7 @@ const GOALS={
 };
 const WEEKDAY_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const DOW_PRESET={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4]};
+const LEGACY_SCHEDULE=['A','R1','B','R2','C','',''];
 function slotsFor(goal,days){
   const g=GOALS[goal]||GOALS.fitness;
   return (g.slots[clamp(days|0,2,5)]||g.slots[3]).slice();
@@ -1137,12 +1188,12 @@ function buildSchedule(goal,days,weekdays){
 function scheduleOf(){
   return (S.plan&&Array.isArray(S.plan.schedule)&&S.plan.schedule.length===7)?S.plan.schedule:null;
 }
-function trainingDaysPerWeek(){ const sc=scheduleOf(); return sc?Math.max(1,sc.filter(Boolean).length):5; }
+function trainingDaysPerWeek(){ const sc=scheduleOf(); return sc?(sc.filter(Boolean).length||5):5; }
 function planMaxBlocks(dayId){
   const mins=+(S.plan&&S.plan.minutes)||0;
   const d=P[dayId]; if(!d||!d.blocks) return 0;
   if(!mins) return 0;
-  const n=mins<=30?4:mins<=45?5:mins<=60?7:99;
+  const n=mins<=30?4:mins<=45?5:mins<=60?7:mins<=75?d.blocks.length:99;
   return Math.min(n,d.blocks.length);
 }
 function dayForDate(k){
@@ -1178,27 +1229,37 @@ function baseForDay(dayId,exId){
   if(raw) return raw.ex;
   return exId;
 }
+function baseExAnywhere(exId){
+  for(const d of Object.keys(P)){ const raw=rawBlockFor(d,exId); if(raw) return raw.ex; }
+  return exId;
+}
 function resolvedBlockFor(dayId,exId){
   const raw=rawBlockFor(dayId,exId);
   if(!raw) return null;
   return resolveBlock(dayId,raw.ex);
 }
 function ensureSets(sess,dayId,exId){
-  const e=entryFor(sess,exId), b=resolvedBlockFor(dayId,exId);
+  const e=entryFor(sess,exId);
+  const b=(sess?sessionBlocks(sess).find(x=>x.ex===exId):null)||resolvedBlockFor(dayId,exId);
   const n=b?b.sets:3;
   while(e.sets.length<n) e.sets.push({w:'',r:'',done:false});
   return e;
 }
 function sessionTotals(sess){
   const d=P[sess.dayId]; if(!d) return {total:0,done:0,pct:0};
-  let total=d.warmup.length+d.cooldown.length, done=0;
-  d.warmup.forEach((_,i)=>{ if(sess.warmup[i]) done++; });
-  d.cooldown.forEach((_,i)=>{ if(sess.cooldown[i]) done++; });
-  sessionBlocks(sess).forEach(b=>{
-    const e=sess.entries[b.ex];
-    const n=e&&e.sets.length?e.sets.length:b.sets;
-    total+=n;
-    if(e){ if(e.skipped) done+=n; else done+=e.sets.filter(s=>s.done).length; }
+  const blocks=sessionBlocks(sess);
+  let total=0, done=0;
+  const seen=new Set();
+  blocks.forEach(b=>{
+    const key=sess.entries[b.ex]?b.ex:(sess.entries[b.baseEx]?b.baseEx:null);
+    if(key){ seen.add(key); total+=b.sets; const e=sess.entries[key]; if(!e.skipped) done+=Math.min(b.sets,e.sets.filter(s=>s.done).length); }
+    else if(!sess.endedAt){ total+=b.sets; }   /* remaining stations of a live session only */
+  });
+  /* Sets logged under an earlier level's movement, or under a swapped movement, still count. */
+  Object.entries(sess.entries||{}).forEach(([id,e])=>{
+    if(seen.has(id)||!e||e.skipped||!e.sets||!e.sets.length) return;
+    total+=e.sets.length;
+    done+=e.sets.filter(s=>s.done).length;
   });
   return {total,done,pct:total?Math.round(done/total*100):0};
 }
@@ -1208,17 +1269,20 @@ function elapsed(sess){
   return end-sess.startedAt-(sess.pausedMs||0)-(sess.pausedAt?end-sess.pausedAt:0);
 }
 function lastPerformance(exId,beforeKey){
-  const keys=Object.keys(S.sessions).filter(k=>k!==beforeKey&&S.sessions[k].entries&&S.sessions[k].entries[exId]).sort().reverse();
+  const ids=[...new Set([exId,...ladderFor(exId)])];
+  const keys=Object.keys(S.sessions).filter(k=>k!==beforeKey&&S.sessions[k].entries&&!S.sessions[k].cancelled&&ids.some(id=>S.sessions[k].entries[id])).sort().reverse();
   for(const k of keys){
-    const e=S.sessions[k].entries[exId];
-    const done=e.sets.filter(s=>s.done&&(s.w||s.r));
-    if(done.length) return {date:k,sets:done};
+    for(const id of ids){
+      const e=S.sessions[k].entries[id]; if(!e) continue;
+      const done=e.sets.filter(s=>s.done&&(s.w||s.r));
+      if(done.length) return {date:k,sets:done,ex:id};
+    }
   }
   return null;
 }
 function bestSet(exId){
   const baseEx=baseForDay((S.sessions[todayKey()]||{}).dayId,exId)||exId;
-  const ids=[...new Set([exId,baseEx])];
+  const ids=[...new Set([exId,baseEx,...ladderFor(exId),...ladderFor(baseEx)])];
   let best=0,at=null,sid='',sidx=-1,w=0,r=0,label='';
   Object.keys(S.sessions).forEach(k=>{
     const o=S.sessions[k];
@@ -1359,14 +1423,14 @@ function todayTopHTML(sess){
 
 /* ---------------- top slot: what sits above the session ---------------- */
 function streakDays(){
-  let n=0;
+  let n=0, guard=0;
   const d=new Date();
-  /* if today has no finished session yet, a streak can still run from yesterday */
-  if(!(S.sessions[dkey(d)]&&S.sessions[dkey(d)].endedAt)) d.setDate(d.getDate()-1);
-  for(;;){
-    const k=dkey(d), s=S.sessions[k];
-    if(s&&s.endedAt){ n++; d.setDate(d.getDate()-1); } else break;
-    if(n>999) break;
+  while(guard++<400&&n<999){
+    const k=dkey(d), s=S.sessions[k], slot=dayForDate(k);
+    if(s&&s.endedAt&&!s.cancelled){ n++; d.setDate(d.getDate()-1); continue; }
+    if(!slot&&k!==todayKey()){ d.setDate(d.getDate()-1); continue; }   /* rest day: step over it */
+    if(k===todayKey()&&!s){ d.setDate(d.getDate()-1); continue; }       /* today still open */
+    break;
   }
   return n;
 }
@@ -1374,7 +1438,7 @@ function weekTotals(){
   let done=0,sets=0;
   weekDays().forEach(w=>{
     const s=S.sessions[w.k];
-    if(s&&s.endedAt){ done++; Object.values(s.entries||{}).forEach(e=>{ if(!e.skipped) sets+=(e.sets||[]).filter(x=>x.done).length; }); }
+    if(s&&s.endedAt&&!s.cancelled){ done++; Object.values(s.entries||{}).forEach(e=>{ if(!e.skipped) sets+=(e.sets||[]).filter(x=>x.done).length; }); }
   });
   return {done,sets};
 }
@@ -1395,7 +1459,7 @@ function topSlotHTML(){
   }
   if(t.type==='streak'){
     const n=streakDays(), wk=weekTotals();
-    return `<section class="topslot topslot--streak"><div class="kicker">Streak</div><div class="topslot-num">${n}<span>${n===1?'day in a row':'days in a row'}</span></div><div class="tiny muted" style="margin-top:6px">${wk.done} of ${trainingDaysPerWeek()} sessions this week · ${wk.sets} sets</div>${edit}</section>`;
+    return `<section class="topslot topslot--streak"><div class="kicker">Streak</div><div class="topslot-num">${n}<span>${n===1?'day in a row':'days in a row'}</span></div><div class="tiny muted" style="margin-top:6px">${Math.min(wk.done,trainingDaysPerWeek())} of ${trainingDaysPerWeek()} sessions this week · ${wk.sets} sets</div>${edit}</section>`;
   }
   return ghost;
 }
@@ -1431,7 +1495,7 @@ function topSlotEditorHTML(){
     </div>`:''}
     ${t.type==='streak'?`<div class="panel" style="padding:14px;margin-top:14px">
       <div class="kicker">Streak</div>
-      <p class="tiny muted" style="margin-top:6px">Counts finished sessions on back-to-back days, plus sessions and sets this week.</p>
+      <p class="tiny muted" style="margin-top:6px">Counts training days in a row — rest days don't break it — plus sessions and sets this week.</p>
     </div>`:''}
     <button class="btn btn--primary btn--block" style="margin-top:16px" data-act="top-done">Done</button>
     <div style="height:8px"></div>`;
@@ -1591,7 +1655,7 @@ const Q_DAYS=[
 const Q_TOTAL=4;
 function newQuestionnaire(retake){
   const p=S.plan||{};
-  return {step:0,goal:p.goal||'',minutes:p.minutes||45,days:p.days||3,units:S.profile.units||'lb',retake:!!retake,schedule:Array.isArray(p.schedule)?p.schedule.slice():null};
+  return {step:0,goal:p.goal||'',minutes:p.minutes||45,days:clamp(p.days||3,2,5),units:S.profile.units||'lb',retake:!!retake,schedule:Array.isArray(p.schedule)?p.schedule.slice():null};
 }
 function qPreviewSchedule(q){
   const wds=q.schedule?q.schedule.map((v,i)=>v?i:-1).filter(i=>i>=0):null;
@@ -1627,7 +1691,7 @@ function qHTML(){
       <p class="small muted" style="margin-top:10px;max-width:40ch">Built from those answers. Every part of it can change later in You.</p>
       <div class="panel" style="margin-top:16px;padding:6px 14px">
         <div class="listrow"><div><div class="nm">${esc(g.name)}</div><div class="sub">Goal</div></div></div>
-        <div class="listrow"><div><div class="nm">About ${+q.minutes} minutes a session</div><div class="sub">Time</div></div></div>
+        <div class="listrow"><div><div class="nm">${esc(minutesText(+q.minutes))} a session</div><div class="sub">Time</div></div></div>
         <div class="listrow" style="border-bottom:0"><div><div class="nm">${+q.days} days a week</div><div class="sub">Schedule</div></div></div>
       </div>
       <div class="kicker" style="margin-top:18px">Your week</div>
@@ -1685,17 +1749,17 @@ function finishQuestionnaire(){
 }
 
 /* ---------------- schedule editor ---------------- */
-function openScheduleSheet(){
+function openScheduleSheet(keep){
   const p=S.plan||{};
-  const goal=p.goal||'fitness';
-  const sc=scheduleOf()||buildSchedule(goal,p.days||3);
+  const goal=p.goal||'';
+  const sc=scheduleOf()||(S.plan?buildSchedule(goal,clamp(p.days||3,2,5)):LEGACY_SCHEDULE.slice());
   const list=WEEKDAY_NAMES.map((nm,i)=>({nm,i,slot:sc[i]||''}));
   const onN=sc.filter(Boolean).length;
   openSheet(`<div class="sheet-hd"><div style="min-width:0">
       <div class="kicker">Your week</div>
       <h2 class="disp" style="font-size:34px;margin-top:4px">Schedule</h2></div>
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <p class="small muted" style="margin-top:10px">Tap the days you can train. Sessions line up in order across the days you pick — one to five a week.</p>
+    <p class="small muted" style="margin-top:10px">Tap the days you can train. Sessions line up in order across the days you pick — two to five a week.</p>
     <div class="wdrow" role="group" aria-label="Training days">
       ${list.map(d=>`<button class="wdpick" data-act="sched-day" data-wd="${d.i}" aria-pressed="${!!d.slot}"><b>${d.nm[0]}</b><span>${d.nm}</span></button>`).join('')}
     </div>
@@ -1707,31 +1771,63 @@ function openScheduleSheet(){
       <button class="btn" data-act="sched-reset">Space evenly</button>
       <button class="btn btn--primary" data-act="close-sheet">Done</button>
     </div>
-    <div class="note" style="margin-top:16px">Session types follow your goal. To change the goal, time or days, retake the questionnaire from You.</div>
-    <div style="height:10px"></div>`);
+    <div class="note" style="margin-top:16px">Session types follow your goal. To change the goal or session length, retake the questionnaire from You.</div>
+    <div style="height:10px"></div>`, keep);
 }
 function toggleScheduleDay(wd){
   const p=S.plan||{};
-  const goal=p.goal||'fitness';
-  let sc=(scheduleOf()||buildSchedule(goal,p.days||3)).slice();
+  const goal=p.goal||'';
+  let sc=(scheduleOf()||(S.plan?buildSchedule(goal,clamp(p.days||3,2,5)):LEGACY_SCHEDULE.slice())).slice();
   if(sc[wd]) sc[wd]='';
   else sc[wd]='?';
   const count=sc.filter(Boolean).length;
-  if(count<1){ toast('Keep at least one day.'); return; }
+  if(count<2){ toast('Keep at least two days a week.'); return; }
   if(count>5){ toast('Five days is the most.'); return; }
   const wds=sc.map((v,i)=>v?i:-1).filter(i=>i>=0);
-  const slots=slotsFor(goal,clamp(count,2,5));
+  const slots=slotsFor(goal||'fitness',clamp(count,2,5));
   const next=['','','','','','',''];
   wds.forEach((d,i)=>{ if(slots[i]!=null) next[d]=slots[i]; });
   S.plan=Object.assign({},p,{goal,days:count,schedule:next});
-  save(); openScheduleSheet(); render();
+  save(); openScheduleSheet(true); render();
 }
 function resetScheduleEvenly(){
   const p=S.plan||{};
-  const goal=p.goal||'fitness', days=clamp((scheduleOf()||[]).filter(Boolean).length||p.days||3,2,5);
-  S.plan=Object.assign({},p,{goal,days,schedule:buildSchedule(goal,days)});
-  save(); openScheduleSheet(); render();
+  const goal=p.goal||'';
+  const cur=scheduleOf();
+  if(!cur){
+    S.plan=Object.assign({},p,{goal,days:5,schedule:LEGACY_SCHEDULE.slice()});
+    save(); openScheduleSheet(true); render();
+    toast('Week set to Mon – Fri.');
+    return;
+  }
+  const days=clamp(cur.filter(Boolean).length||p.days||3,2,5);
+  S.plan=Object.assign({},p,{goal,days,schedule:buildSchedule(goal||'fitness',days)});
+  save(); openScheduleSheet(true); render();
   toast('Week spaced evenly.');
+}
+
+/* preview a scheduled day without starting it */
+function openDayPreview(dayId,key){
+  const d=P[dayId]; if(!d) return;
+  const blocks=blocksForDay(dayId);
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">${esc(dayName(key))}</div>
+      <h2 class="disp" style="font-size:32px;margin-top:4px">${esc(d.title)}</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:10px">${esc(d.subtitle)} · ${S.plan&&S.plan.minutes?esc(minutesText(S.plan.minutes)):esc(d.duration)}</p>
+    <div class="panel" style="margin-top:14px;padding:4px 14px">
+      ${blocks.map((b,i)=>{const e=EX[b.ex]||ST[b.ex];return `<div class="listrow" style="cursor:default"><div style="min-width:0"><div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div></div><span class="moveset">${b.sets} × ${esc(b.reps)}</span></div>`;}).join('')}
+    </div>
+    <p class="tiny muted" style="margin-top:12px">This session starts on its day from Today.</p>
+    <div style="height:8px"></div>`);
+}
+
+/* re-apply swaps/substitutions saved in a session (they mutate the program in memory only) */
+function applySwaps(sess){
+  const d=P[sess&&sess.dayId]; if(!d) return;
+  (sess.autoSwaps||[]).forEach(sw=>{
+    const b=d.blocks.find(x=>x.ex===sw.from);
+    if(b) b.ex=sw.to;
+  });
 }
 
 /* ---------------- end-of-session effort ---------------- */
@@ -1766,13 +1862,13 @@ function readyHTML(k){
   }
   const d=P[dayId];
   const sess=S.sessions[k];
-  const blocks=sessionBlocks({dayId,removed:(sess&&sess.removed)||[]});
+  const blocks=sessionBlocks(sess?{dayId,maxBlocks:sess.maxBlocks,removed:sess.removed||[]}:{dayId,removed:[]});
   const removedN=(sess&&sess.removed&&sess.removed.length)||0;
   return `<div class="fade">
     ${todayTopHTML(null)}
     <div class="station">
       <div class="station-ghost">${esc(dayId)}</div>
-      <div class="kicker">Today · ${S.plan&&S.plan.minutes?('about '+S.plan.minutes+' min'):esc(d.duration)}</div>
+      <div class="kicker">Today · ${S.plan&&S.plan.minutes?esc(minutesText(S.plan.minutes)):esc(d.duration)}</div>
       <h1>${esc(d.title)}</h1>
       <div class="station-meta">
         <span class="tag">${blocks.length} movements</span>
@@ -1809,11 +1905,13 @@ function readyHTML(k){
   </div>`;
 }
 function openTrainAnyway(){
+  const sc=scheduleOf();
+  const ids=sc?[...new Set(sc.filter(v=>v&&P[v]))]:DAY_ORDER.slice();
   openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Rest day</div>
       <h2 class="disp" style="font-size:34px;margin-top:4px">Train anyway</h2></div>
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <p class="small muted" style="margin-top:10px">Pick a session from the week to do today.</p>
-    ${DAY_ORDER.map(id=>{const dd=P[id];return `<button class="listrow" data-act="start-pick" data-day="${id}">
+    <p class="small muted" style="margin-top:10px">Pick a session from your week to do today.</p>
+    ${ids.map(id=>{const dd=P[id];return `<button class="listrow" data-act="start-pick" data-day="${id}">
       <div style="min-width:0"><div class="nm">${esc(dd.title)}</div><div class="sub">${esc(dd.subtitle)} · ${esc(dd.duration)}</div></div>
       <span class="chev">›</span></button>`}).join('')}
     <div style="height:8px"></div>`);
@@ -1908,29 +2006,46 @@ function draftFor(sess,exId){
 
 function doneHTML(k,sess){
   const tot=sessionTotals(sess);
+  const d=P[sess.dayId]||{title:'Session'};
+  if(sess.cancelled){
+    return `<div class="fade">
+      ${todayTopHTML(sess)}
+      <div class="station">
+        <div class="station-ghost">—</div>
+        <div class="kicker">${esc(dayName(k))} · ended early</div>
+        <h1>${esc(d.title||'Session')}</h1>
+        <p class="small muted" style="margin-top:8px">${tot.done} ${tot.done===1?'set':'sets'} kept. It doesn't count toward your week or Level until you finish it.</p>
+        <div class="grid2" style="margin-top:18px">
+          <button class="btn" data-act="summary" data-key="${k}">Review</button>
+          <button class="btn btn--primary" data-act="rate-session" data-key="${k}">Finish it</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  const next=nextTrainingDay(k);
   return `<div class="fade">
     ${todayTopHTML(sess)}
     <div class="station">
       <div class="station-ghost">✓</div>
       <div class="kicker">${esc(dayName(k))} · in the log</div>
-      <h1>${esc(P[sess.dayId].title)}</h1>
+      <h1>${esc(d.title||'Session')}</h1>
       <p class="small muted" style="margin-top:8px">${tot.done} sets · ${fmtDur(elapsed(sess))}.</p>
       <div class="grid2" style="margin-top:18px">
         <button class="btn" data-act="summary" data-key="${k}">Review</button>
-        <button class="btn btn--primary" data-act="jump-day" data-day="${nextDayId(sess.dayId)}">Next day</button>
+        ${next?`<button class="btn btn--primary" data-act="preview-day" data-day="${next.slot}" data-key="${next.k}">Next: ${esc(WEEKDAY_NAMES[(parseKey(next.k).getDay()+6)%7])}</button>`:''}
       </div>
     </div>
   </div>`;
 }
-function nextDayId(cur){
-  const sc=scheduleOf();
-  if(sc){
-    const wd=(new Date().getDay()+6)%7;
-    for(let i=1;i<=7;i++){ const slot=sc[(wd+i)%7]; if(slot) return slot; }
+function addDaysKey(k,n){ const d=parseKey(k); d.setDate(d.getDate()+n); return dkey(d); }
+function nextTrainingDay(fromKey){
+  for(let i=1;i<=7;i++){
+    const k=addDaysKey(fromKey,i), slot=dayForDate(k);
+    if(slot&&P[slot]) return {k,slot};
   }
-  const i=DAY_ORDER.indexOf(cur);
-  return DAY_ORDER[(i+1)%DAY_ORDER.length];
+  return null;
 }
+function minutesText(m){ m=+m||0; return m>=75?'Over an hour':('About '+m+' minutes'); }
 
 /* ---------------- library ---------------- */
 function libItems(){
@@ -1940,7 +2055,7 @@ function libItems(){
 function libFiltered(){
   const q=(LIB.q||'').toLowerCase().trim();
   return libItems().filter(e=>{
-    if(q&&!(e.name+' '+(e.primary||[]).join(' ')+' '+(e.secondary||[]).join(' ')+' '+(e.equipment||'')).toLowerCase().includes(q)) return false;
+    if(q&&!(e.name+' '+(e.primary||[]).join(' ')+' '+[].concat(e.secondary||[]).join(' ')+' '+(e.equipment||'')).toLowerCase().includes(q)) return false;
     if(LIB.muscle&&!(e.primary||[]).some(m=>m.toLowerCase().includes(LIB.muscle.toLowerCase()))) return false;
     return true;
   });
@@ -1996,12 +2111,12 @@ function learnHTML(){
 
 /* ---------------- progress ---------------- */
 function viewProgress(){
-  const keys=Object.keys(S.sessions).filter(k=>S.sessions[k].endedAt).sort();
+  const keys=Object.keys(S.sessions).filter(k=>S.sessions[k].endedAt&&!S.sessions[k].cancelled).sort();
   let sets=0,mins=0;
   keys.forEach(k=>{
     const s=S.sessions[k], d=P[s.dayId]; if(!d) return;
     mins+=Math.round(elapsed(s)/60000);
-    blocksForDay(s.dayId).forEach(b=>{const e=s.entries[b.ex]; if(e&&!e.skipped) sets+=e.sets.filter(x=>x.done).length});
+    Object.values(s.entries||{}).forEach(e=>{ if(e&&!e.skipped&&e.sets) sets+=e.sets.filter(x=>x.done).length; });
   });
   const strength=keys.filter(k=>P[S.sessions[k].dayId]&&P[S.sessions[k].dayId].kind==='strength');
 
@@ -2077,7 +2192,7 @@ function viewYou(){
   const offN=EQUIP_LIST.filter(([k])=>S.equipment[k]===false).length;
   const L=levelState();
   const goalName=(S.plan&&GOALS[S.plan.goal]&&GOALS[S.plan.goal].name)||'No goal yet';
-  const planSub=(S.plan&&S.plan.minutes?('About '+S.plan.minutes+' min a session · '):'')+(S.plan?(S.plan.days+' days a week'):'Take the questionnaire to build your week');
+  const planSub=(S.plan&&S.plan.minutes?(minutesText(S.plan.minutes)+' a session · '):'')+(S.plan?(S.plan.days+(S.plan.days===1?' day':' days')+' a week'):'Take the questionnaire to build your week');
   const scNow=scheduleOf();
   const schedText=scNow?scNow.map((v,i)=>v?WEEKDAY_NAMES[i]:'').filter(Boolean).join(' · '):'Mon – Fri';
   const chev=`<svg class="disc-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
@@ -2171,7 +2286,8 @@ function stopVideos(root){
     }
   });
 }
-function openSheet(html){
+function openSheet(html,keepScroll){
+  const keepY=(keepScroll&&$('sheet').classList.contains('on'))?$('sheetBody').scrollTop:0;
   sheetPrevFocus=document.activeElement;
   stopVideos($('sheetBody'));
   $('sheetBody').innerHTML=html;
@@ -2180,7 +2296,7 @@ function openSheet(html){
   $('sheet').classList.add('on');
   $('scrim').classList.add('on');
   document.body.style.overflow='hidden';
-  $('sheetBody').scrollTop=0;
+  $('sheetBody').scrollTop=keepY;
   const f=$('sheetBody').querySelector('.xbtn');
   if(f&&f.focus) f.focus({preventScroll:true});
 }
@@ -2206,7 +2322,8 @@ function openExercise(id){
   const k=todayKey(), sess=S.sessions[k];
   const b=sess?resolvedBlockFor(sess.dayId,id):null;
   const inPlan=b&&sess&&!sess.endedAt;
-  const label=stageLabel(id);
+  const baseId=b?b.baseEx:baseExAnywhere(id);
+  const label=stageLabel(baseId);
   openSheet(`
     <div class="sheet-hd"><div style="min-width:0">
       <div class="kicker">${esc((e.primary||[]).join(' · '))}</div>
@@ -2214,7 +2331,7 @@ function openExercise(id){
     </div><button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="station-meta" style="margin:12px 0 14px">
       ${e.equipment&&e.equipment!=='None'?`<span class="tag">${esc(e.equipment)}</span>`:''}
-      <button class="tag" data-act="open-level" data-ex="${id}" style="cursor:pointer">${label.custom?esc((S.levels[id]&&S.levels[id].customPreset)||'Custom'):'Sets & reps'} ›</button>
+      <button class="tag" data-act="open-level" data-ex="${id}" data-base="${baseId}" style="cursor:pointer">${label.custom?esc((S.levels[baseId]&&S.levels[baseId].customPreset)||'Custom'):'Sets & reps'} ›</button>
     </div>
     ${inPlan&&b&&b.note?`<p class="tiny muted" style="margin:0 0 12px">${esc(b.note)}</p>`:''}
     ${inPlan?tempoHTML(id,k):''}
@@ -2262,7 +2379,7 @@ function openSwap(fromId){
 function openSummary(k){
   const s=S.sessions[k]; if(!s) return;
   const d=P[s.dayId]||{title:'Session',blocks:[]};
-  const resolved=s.dayId?blocksForDay(s.dayId):[];
+  const resolved=s.dayId?sessionBlocks(s):[];
   const usedIds=new Set(resolved.map(b=>b.ex));
   const rowsList=[...resolved.map(b=>({ex:b.ex})),...Object.keys(s.entries||{}).filter(id=>!usedIds.has(id)).map(id=>({ex:id}))];
   const rows=rowsList.map(b=>{
@@ -2423,6 +2540,7 @@ function route(){
 let lastRenderRoute=null;
 function render(){
   const r=route();
+  if(S&&S.sessions) Object.values(S.sessions).forEach(s=>{ if(s&&s.autoSwaps&&s.autoSwaps.length) applySwaps(s); });
   if(QS||!S.profile.onboarded){
     if(!QS) QS=newQuestionnaire(false);
     return renderQuestionnaire(r);
@@ -2502,7 +2620,7 @@ document.addEventListener('click',ev=>{
     case 'cal-prev': { CAL_M--; if(CAL_M<0){ CAL_M=11; CAL_Y--; } openTop(false); break; }
     case 'cal-next': { CAL_M++; if(CAL_M>11){ CAL_M=0; CAL_Y++; } openTop(false); break; }
     case 'cal-pick': { if(S.top){ S.top.date=el.dataset.d||''; save(); } openTop(false); render(); break; }
-    case 'cal-today': { if(S.top){ S.top.date=todayKey(); save(); } openTop(false); render(); break; }
+    case 'cal-today': { if(S.top){ S.top.date=todayKey(); save(); } openTop(); render(); break; }
     case 'rest-dismiss': {
       const r=document.getElementById('restDone'); if(r) r.remove();
       if(S.timer&&S.timer.done){ S.timer=null; save(); }
@@ -2550,14 +2668,14 @@ document.addEventListener('click',ev=>{
       break;
     }
     case 'accent': { setAccent(el.dataset.a); render(); break; }
-    case 'lib-tab': LIB.tab=el.dataset.t; paintLibFull(); break;
+    case 'lib-tab': { LIB.tab=el.dataset.t; LIB.muscle=''; render(); break; }
     case 'lib-muscle': LIB.muscle=el.dataset.m; paintLibFull(); break;
-    case 'lib-clear': LIB.q=''; LIB.muscle=''; LIB.near=false; paintLibFull(); break;
-    case 'open-level': openLevel(el.dataset.ex); break;
+    case 'lib-clear': LIB.q=''; LIB.muscle=''; paintLibFull(); break;
+    case 'open-level': openLevel(el.dataset.base||el.dataset.ex); break;
     case 'lv-preset': {
       const exId=el.dataset.ex, name=el.dataset.name;
       applyPreset(exId,name);
-      openLevel(exId);
+      openLevel(exId,true);
       render();
       toast(name+' saved as Custom.');
       break;
@@ -2571,25 +2689,26 @@ document.addEventListener('click',ev=>{
       S.levels[exId]=Object.assign({},S.levels[exId]||{});
       S.levels[exId].custom=cfg;
       S.levels[exId].customPreset='';
-      save(); openLevel(exId); render();
+      save(); openLevel(exId,true); render();
       break;
     }
     case 'lv-save-preset': {
       const exId=el.dataset.ex;
+      if(!lvState(exId).custom){ toast('Pick a preset or change a number first.'); break; }
       const name=prompt('Name this Custom setup:','My setup');
       if(!name) break;
       const clean=name.trim().slice(0,24);
       if(!clean) break;
       if(LV_PRESETS[clean]){ toast('Use another name.'); break; }
       saveCustomPreset(exId,clean);
-      openLevel(exId); render();
+      openLevel(exId,true); render();
       toast(clean+' saved.');
       break;
     }
     case 'lv-clear-custom': {
       const exId=el.dataset.ex;
       clearCustom(exId);
-      openLevel(exId); render();
+      openLevel(exId,true); render();
       toast('Back on Level '+levelOf()+'.');
       break;
     }
@@ -2618,7 +2737,9 @@ document.addEventListener('click',ev=>{
     case 'jump-day': {
       const dayId=el.dataset.day, key=el.dataset.key||k;
       if(key!==k){
-        if(S.sessions[key]&&S.sessions[key].endedAt){ openSummary(key); break; }
+        const other=S.sessions[key];
+        if(other&&other.endedAt){ openSummary(key); break; }
+        openDayPreview(dayId,key); break;
       }
       const s=getSession(key,true,dayId);
       if(!s) break;
@@ -2627,6 +2748,8 @@ document.addEventListener('click',ev=>{
       render(); toast('Showing '+P[dayId].title);
       break;
     }
+    case 'preview-day': { openDayPreview(el.dataset.day,el.dataset.key||k); break; }
+    case 'rate-session': { openEffort(el.dataset.key||k); break; }
     case 'step': {
       if(!sess) break;
       const b=currentBlock(sess); if(!b) break;
@@ -2722,7 +2845,7 @@ document.addEventListener('click',ev=>{
         delete sess.entries[from];
         sess.entries[to]=saved;
       }
-      if(baseEx!==to) delete S.levels[baseEx];
+      if(S.levels[baseEx]&&baseEx!==to){ S.levels[to]=S.levels[baseEx]; delete S.levels[baseEx]; }
       sess.autoSwaps=sess.autoSwaps||[]; sess.autoSwaps.push({from:baseEx,to});
       closeSheet(); save(); render(); toast('Swapped to '+(EX[to]||ST[to]).name+'.');
       break;
@@ -2735,8 +2858,9 @@ document.addEventListener('click',ev=>{
     }
     case 'cancel': {
       if(!sess) break;
-      if(!confirm('Cancel this session? Sets you already logged are kept.')) break;
-      sess.endedAt=Date.now(); save(); render(); toast('Session closed. Sets kept.');
+      if(!confirm('End this session early? Sets you already logged are kept.')) break;
+      sess.endedAt=Date.now(); sess.cancelled=true; clearRest();
+      save(); render(); toast('Ended early. Tap "Finish it" to rate it and count it.');
       break;
     }
     case 'finish': {
@@ -2748,9 +2872,12 @@ document.addEventListener('click',ev=>{
       const key=el.dataset.key, s=S.sessions[key]; if(!s) break;
       if(!s.endedAt) s.endedAt=Date.now();
       s.effort=el.dataset.r||'ok';
+      delete s.cancelled;
       const res=awardSession(s,s.effort);
+      clearRest();
       save(); closeSheet(); render(); openSummary(key);
-      if(res.top) toast('Top level. The work stays.');
+      if(res.skipped) toast('Nothing logged, so no progress this time.');
+      else if(res.top) toast('Top level. The work stays.');
       else if(res.leveled) toast('Level '+res.level+' reached. Sessions step up from here.');
       else toast('Saved. '+fmtXp(res.pts)+' toward Level '+(res.level+1)+'.');
       break;
@@ -2815,7 +2942,8 @@ document.addEventListener('input',ev=>{
     const k=todayKey(), sess=S.sessions[k]; if(!sess) return;
     const b=currentBlock(sess); if(!b) return;
     const d=draftFor(sess,b.ex);
-    d[el.dataset.f]=el.value.replace(/[^0-9.]/g,'');
+    const numeric=(el.getAttribute('inputmode')||'numeric')!=='text';
+    d[el.dataset.f]=numeric?el.value.replace(/[^0-9.]/g,''):el.value.slice(0,40);
     save();
   }
   if(el.id==='libQ'){ LIB.q=el.value; paintLib(); }
@@ -2972,9 +3100,19 @@ async function hydrateStore(){
 
 function paintLib(){
   const g=document.querySelector('.libgrid');
-  if(g){ g.outerHTML=libGridHTML(); return; }
-  const e=document.querySelector('.empty');
-  if(e&&LIB.q) e.outerHTML=libGridHTML();
+  const e=document.querySelector('#view .empty');
+  const target=g||e;
+  if(!target) return;
+  if(e&&!g&&!LIB.q) return;
+  const tmp=document.createElement('div'); tmp.innerHTML=libGridHTML();
+  const fresh=tmp.firstElementChild; if(!fresh) return;
+  target.replaceWith(fresh);
+  const pads=document.querySelectorAll('#view .pad');
+  const newPad=tmp.querySelector('.pad');
+  if(newPad){
+    if(pads.length){ pads[0].innerHTML=newPad.innerHTML; pads.forEach((x,i)=>{ if(i>0) x.remove(); }); }
+    else $('view').appendChild(newPad);
+  } else { pads.forEach(x=>x.remove()); }
 }
 /* filter chips/tabs swap content in place — never re-render or scroll */
 function paintLibFull(){
@@ -3098,6 +3236,12 @@ function startRest(sec){
   S.timer={ends:Date.now()+sec*1000,label:'Rest'};
   save(); tickRest();
 }
+function clearRest(){
+  S.timer=null;
+  const p=document.getElementById('restPill'); if(p) p.remove();
+  const r=document.getElementById('restDone'); if(r) r.remove();
+  clearInterval(REST_TICK);
+}
 function showRestDone(){
   if(document.getElementById('restDone')) return;
   const sess=S.sessions[todayKey()];
@@ -3134,10 +3278,12 @@ function tickRest(){
     if(!t){ if(el) el.remove(); clearInterval(REST_TICK); return; }
     if(t.ends<Date.now()){
       if(el) el.remove();
-      S.timer={done:true,ends:Date.now()};
+      const sessNow=S.sessions[todayKey()];
+      const active=sessNow&&sessNow.startedAt&&!sessNow.endedAt;
+      S.timer=active?{done:true,ends:Date.now()}:null;
       save();
       clearInterval(REST_TICK);
-      showRestDone();
+      if(active) showRestDone(); else { const rd=document.getElementById('restDone'); if(rd) rd.remove(); }
       return;
     }
     const left=Math.ceil((t.ends-Date.now())/1000);

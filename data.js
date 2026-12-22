@@ -4818,7 +4818,7 @@ window.DATA = {
     "Glutes",
     "Lower back"
    ],
-   "secondary": "Upper back",
+   "secondary": ["Upper back"],
    "equipment": "Barbell or light dumbbells",
    "difficulty": "All levels",
    "why": "A hinge with the bar on your back. Teaches the hamstrings to hold your spine while you fold.",
