@@ -1351,13 +1351,12 @@ function levelTag(exId){
 function openLevel(id,keep){
   const e=EX[id]||ST[id]; if(!e) return;
   const st=lvState(id);
-  const cur=exerciseBasePreset(id,st.lv);
-  const cfg=st.custom?{...st.custom}:cur;
   const current=variantFor(id,st.lv);
-  let timed=false, timedReps='';
-  const rawBase=baseBlockAnywhere(id);
-  if(rawBase){ timed=isCondBlock(rawBase); timedReps=rawBase.reps||''; }
-  const defReps=rawBase?strengthRepsText(rawBase.reps||'8–10',st.lv):repsText(stageSettings(st.lv));
+  const rxCur=rxFor(current,st.lv), qCur=rxParse(rxCur.reps);
+  const cur={sets:rxCur.sets,rest:rxCur.rest,repLo:qCur.lo,repHi:qCur.hi};
+  const cfg=st.custom?{...st.custom}:cur;
+  let timed=rxCur.timed, timedReps=rxCur.reps;
+  const defReps=rxCur.reps;
   openSheet(`<div class="sheet-hd"><div style="min-width:0">
       <div class="kicker">Sets, reps & rest</div>
       <h2 class="disp" style="font-size:34px;margin-top:4px">${esc(e.name)}</h2></div>
@@ -3077,9 +3076,42 @@ function render(){
   if(S&&S.profile&&S.profile.onboarded&&!S.profile.tourDone&&!tourEl&&!QS) maybeStartTour(350);
 }
 
+/* ---------------- in-app confirm & prompt (native dialogs are unreliable in some mobile shells) ---------------- */
+function confirmSheetHTML(o){
+  const attrs=Object.entries(o.data||{}).map(([k,v])=>` data-${k}="${esc(v)}"`).join('');
+  return `<div class="sheet-hd"><div style="min-width:0"><div class="kicker">${esc(o.kicker||'Confirm')}</div>
+      <h2 class="disp" style="font-size:30px;margin-top:4px">${esc(o.title)}</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:12px">${esc(o.text)}</p>
+    <div class="grid2" style="margin-top:18px">
+      <button class="btn" data-act="close-sheet">${esc(o.keep||'Keep going')}</button>
+      <button class="btn btn--ghost" style="color:var(--signal)" data-act="${o.act}"${attrs}>${esc(o.confirm||'Confirm')}</button>
+    </div>
+    <div style="height:10px"></div>`;
+}
+function openCancelSheet(key){
+  openSheet(confirmSheetHTML({kicker:'Session',title:'Discard this session?',text:'Nothing you logged will be saved. If you only need a break, use Pause — it keeps your place and the clock stops.',confirm:'Discard session',act:'cancel-confirm',data:{key:key||''}}));
+}
+function openResetSheet(){
+  openSheet(confirmSheetHTML({kicker:'Reset',title:'Delete everything?',text:'This clears your plan, sessions, levels and settings on this device. It cannot be undone.',confirm:'Delete everything',act:'reset-confirm',keep:'Keep my data'}));
+}
+function openPresetNameSheet(exId){
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Custom setup</div>
+      <h2 class="disp" style="font-size:30px;margin-top:4px">Name it</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:12px">Give this setup a short name so you can reuse it on other movements.</p>
+    <input id="presetName" type="text" maxlength="24" placeholder="My setup" aria-label="Custom setup name" value="My setup" autocomplete="off"
+      style="width:100%;margin-top:14px;padding:13px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--floor);color:var(--chalk);font:inherit;font-size:16px;font-weight:600">
+    <div class="grid2" style="margin-top:16px">
+      <button class="btn" data-act="lv-preset-cancel" data-ex="${esc(exId)}">Cancel</button>
+      <button class="btn btn--primary" data-act="lv-save-preset-confirm" data-ex="${esc(exId)}">Save setup</button>
+    </div>
+    <div style="height:10px"></div>`);
+  setTimeout(()=>{ const i=$('presetName'); if(i){ try{ i.focus(); i.select(); }catch(e){} } },260);
+}
 /* ---------------- actions ---------------- */
 document.addEventListener('click',ev=>{
-  if(Date.now()<suppressClickUntil&&!ev.target.closest('.swipe-del')){ ev.preventDefault(); ev.stopPropagation(); return; }
+  if(Date.now()<suppressClickUntil&&ev.target.closest('[data-swipe-row]')&&!ev.target.closest('.swipe-del')){ ev.preventDefault(); ev.stopPropagation(); return; }
   const el=ev.target.closest('[data-act]'); if(!el) return;
   const act=el.dataset.act;
   const k=todayKey();
@@ -3146,9 +3178,12 @@ document.addEventListener('click',ev=>{
     case 'del-session': {
       const key=el.dataset.key;
       if(!key||!S.sessions[key]) break;
-      if(!confirm('Delete this session from your history?')) break;
-      delete S.sessions[key];
-      closeSheet(); save(); render(); toast('Session deleted.');
+      openSheet(confirmSheetHTML({kicker:'History',title:'Delete this session?',text:'This removes the session and its sets from your history on this device.',confirm:'Delete session',act:'del-session-confirm',data:{key}}));
+      break;
+    }
+    case 'del-session-confirm': {
+      const key=el.dataset.key;
+      if(key&&S.sessions[key]){ delete S.sessions[key]; closeSheet(); save(); render(); toast('Session deleted.'); }
       break;
     }
     case 'train-anyway': { openTrainAnyway(); break; }
@@ -3210,9 +3245,12 @@ document.addEventListener('click',ev=>{
     case 'delete-movement': {
       const key=el.dataset.key, ex=el.dataset.ex;
       const s=S.sessions[key]; if(!s||!s.entries||!s.entries[ex]) break;
-      if(!confirm('Remove this movement from the session?')) break;
-      delete s.entries[ex];
-      save(); render(); openSummary(key); toast('Movement removed.');
+      openSheet(confirmSheetHTML({kicker:'Session',title:'Remove this movement?',text:'Its logged sets for this session will be deleted.',confirm:'Remove movement',act:'delete-movement-confirm',data:{key,ex}}));
+      break;
+    }
+    case 'delete-movement-confirm': {
+      const key=el.dataset.key, ex=el.dataset.ex, s=S.sessions[key];
+      if(s&&s.entries&&s.entries[ex]){ delete s.entries[ex]; save(); render(); openSummary(key); toast('Movement removed.'); }
       break;
     }
     case 'accent': { setAccent(el.dataset.a); render(); break; }
@@ -3243,11 +3281,16 @@ document.addEventListener('click',ev=>{
     case 'lv-save-preset': {
       const exId=el.dataset.ex;
       if(!lvState(exId).custom){ toast('Pick a preset or change a number first.'); break; }
-      const name=prompt('Name this Custom setup:','My setup');
-      if(!name) break;
-      const clean=name.trim().slice(0,24);
-      if(!clean) break;
-      if(LV_PRESETS[clean]){ toast('Use another name.'); break; }
+      openPresetNameSheet(exId);
+      break;
+    }
+    case 'lv-preset-cancel': { const exId=el.dataset.ex; openLevel(exId,true); break; }
+    case 'lv-save-preset-confirm': {
+      const exId=el.dataset.ex, inp=$('presetName');
+      const clean=(inp?inp.value:'').trim().replace(/\s+/g,' ').slice(0,24);
+      if(!clean){ toast('Give it a name first.'); break; }
+      if(LV_PRESETS[clean]||S.levelPresets[clean]){ toast('Use another name.'); break; }
+      if(Object.keys(S.levelPresets).length>=8){ toast('You have 8 saved setups already.'); break; }
       saveCustomPreset(exId,clean);
       openLevel(exId,true); render();
       toast(clean+' saved.');
@@ -3442,11 +3485,16 @@ document.addEventListener('click',ev=>{
       save(); render(); break;
     }
     case 'cancel': {
-      if(!sess) break;
-      if(!confirm('Cancel this session? Nothing you logged will be saved.')) break;
-      delete S.sessions[k];
+      if(!sess||sess.endedAt) break;
+      openCancelSheet(k);
+      break;
+    }
+    case 'cancel-confirm': {
+      const key=el.dataset.key||k, s=S.sessions[key];
+      if(!s) break;
+      delete S.sessions[key];
       clearRest();
-      save(); render(); toast('Session discarded.');
+      closeSheet(); save(); render(); toast('Session discarded.');
       break;
     }
     case 'finish': {
@@ -3510,9 +3558,9 @@ document.addEventListener('click',ev=>{
       }catch(e){ toast('Could not make the file.'); }
       break;
     }
-    case 'reset': {
-      if(!confirm('Delete everything here? This cannot be undone.')) break;
-      S=blank(); save(); render(); toast('Cleared.');
+    case 'reset': { openResetSheet(); break; }
+    case 'reset-confirm': {
+      S=blank(); closeSheet(); save(); render(); toast('Cleared.');
       break;
     }
   }
@@ -3754,7 +3802,8 @@ document.addEventListener('pointerdown',ev=>{
   const row=ev.target.closest('[data-swipe-row]');
   if(row&&ev.target.closest('.swiper')){
     const base=row.classList.contains('open')?-96:0;
-    rowDrag={row,x:ev.clientX,y:ev.clientY,base,lock:false,moved:false,id:ev.pointerId};
+    const ctl=ev.target.closest('.rungbtn,.swipe-del,.move-ctl button,.move-adj button,input,a');
+    rowDrag={row,x:ev.clientX,y:ev.clientY,base,lock:false,moved:false,id:ev.pointerId,th:ctl?22:10};
   }
 });
 document.addEventListener('pointermove',ev=>{
@@ -3762,7 +3811,7 @@ document.addEventListener('pointermove',ev=>{
     const dx=ev.clientX-rowDrag.x, dy=ev.clientY-rowDrag.y;
     if(!rowDrag.lock){
       if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){ rowDrag=null; return; }
-      if(Math.abs(dx)>7) rowDrag.lock=true;
+      if(Math.abs(dx)>rowDrag.th) rowDrag.lock=true;
     }
     if(rowDrag.lock){
       rowDrag.moved=true;
