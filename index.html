@@ -809,6 +809,9 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 
 .eqpop-img{width:100%;height:172px;object-fit:cover;border-radius:10px;display:block;background:var(--bg2);border:1px solid var(--line)}
 .eqpop-cred{display:inline-block;margin-top:9px;font-size:9.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line2)}
+
+.dock-wheels.solo{grid-template-columns:1fr}
+.dock-wheels.solo .dwheel{width:min(210px,78%);margin:0 auto}
 </style>
 </head>
 <body>
@@ -918,6 +921,13 @@ function isBandEx(exId){
   const needs=exNeeds(exId);
   return needs.length===1&&needs[0]==='band';
 }
+const LOAD_TOKENS=['dumbbell','barbell','kettlebell','machine','cable','band','sled','ropes','plates'];
+function isNoLoadEx(exId){
+  const e=EX[exId]||ST[exId]; if(!e) return false;
+  const eq=Array.isArray(e.equip)?e.equip:[];
+  if(!eq.length) return true;
+  return !eq.some(x=>LOAD_TOKENS.includes(x));
+}
 const isBlocked=id=>exNeeds(id).some(t=>S.equipment[t]===false);
 
 /* ---------------- state ---------------- */
@@ -961,7 +971,15 @@ function normalize(o){
       o.plan.schedV=2;
     }
   }
-  Object.values(o.sessions).forEach(s=>{ if(s&&typeof s==='object'&&s.maxBlocks==null) s.maxBlocks=0; });
+  Object.values(o.sessions).forEach(s=>{
+    if(!s||typeof s!=='object') return;
+    if(s.maxBlocks==null) s.maxBlocks=0;
+    Object.keys(s.entries||{}).forEach(id=>{
+      if(!isNoLoadEx(id)) return;
+      const ent=s.entries[id]; if(!ent||!Array.isArray(ent.sets)) return;
+      ent.sets.forEach(st=>{ if(st&&st.w) st.w=''; });
+    });
+  });
   o.level=Object.assign({n:1,xp:0,need:3,since:0},o.level||{});
   o.level.n=clamp(o.level.n|0,1,10); o.level.need=clamp(o.level.need==null?3:+o.level.need,2,6);
   /* old broad Machine toggle carried over: switch the split machine toggles off too */
@@ -1441,8 +1459,8 @@ function lastPerformance(exId,beforeKey){
   return null;
 }
 function bestSet(exId){
-  const baseEx=baseForDay((S.sessions[todayKey()]||{}).dayId,exId)||exId;
-  const ids=[...new Set([exId,baseEx,...ladderFor(exId),...ladderFor(baseEx)])];
+  /* only this exact movement's logged sets — ladder variants have different loads and names */
+  const ids=[exId];
   let best=0,at=null,sid='',sidx=-1,w=0,r=0,label='';
   Object.keys(S.sessions).forEach(k=>{
     const o=S.sessions[k];
@@ -1766,12 +1784,20 @@ function tempoHTML(exId,key){
   if(sg.first){
     return `<div class="tempo">
       <div><div class="k">First time</div><div class="v" style="color:var(--muted)">—</div><div class="d">no history yet</div></div>
-      <div class="now"><div class="k">Today</div><div class="v">${sg.lo}–${sg.hi}</div><div class="d">${isBandEx(exId)?'pick a band':'pick a light weight'}</div></div>
+      <div class="now"><div class="k">Today</div><div class="v">${sg.lo}${sg.hi!==sg.lo?'–'+sg.hi:''}</div><div class="d">${isBandEx(exId)?'pick a band':(isNoLoadEx(exId)?'reps only':'pick a light weight')}</div></div>
       <div><div class="k">Next</div><div class="v" style="color:var(--muted)">—</div><div class="d">after today</div></div>
     </div>`;
   }
   const f=v=>v==null?'—':`${v}`;
   const sd=k=>k?parseKey(k).toLocaleDateString(undefined,{weekday:'short',day:'numeric'}):'';
+  if(isNoLoadEx(exId)&&!isBandEx(exId)){
+    const lastR=sg.last&&sg.last.r!=null?sg.last.r:null;
+    return `<div class="tempo">
+      <div><div class="k">Last</div><div class="v">${lastR!=null?esc(String(lastR)):'<span style="color:var(--muted)">—</span>'}${lastR!=null?'<span class="u"> reps</span>':''}</div><div class="d">${lastR!=null?esc(sd(sg.lastKey)):'no history yet'}</div></div>
+      <div class="now"><div class="k">Today</div><div class="v">${sg.lo}${sg.hi!==sg.lo?'–'+sg.hi:''}</div><div class="d">aim ${sg.lo}${sg.hi!==sg.lo?'–'+sg.hi:''} reps</div></div>
+      <div><div class="k">Next</div><div class="v" style="color:var(--muted)">—</div><div class="d">step up with the arrows on Today</div></div>
+    </div>`;
+  }
   if(isBandEx(exId)){
     const dr=(S.sessions[key]&&S.sessions[key]._draft&&S.sessions[key]._draft[exId])||null;
     const lbl=sg.lastLabel||'—';
@@ -1975,7 +2001,7 @@ function openDayPreview(dayId,key){
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p class="small muted" style="margin-top:10px">${esc(d.subtitle)} · ${S.plan&&S.plan.minutes?esc(minutesText(S.plan.minutes)):esc(d.duration)}</p>
     <div class="panel" style="margin-top:14px;padding:4px 14px">
-      ${blocks.map((b,i)=>{const e=EX[b.ex]||ST[b.ex];return `<div class="listrow" style="cursor:default"><div style="min-width:0"><div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div></div><span class="moveset">${b.sets} × ${esc(b.reps)}</span></div>`;}).join('')}
+      ${blocks.map((b,i)=>{const e=EX[b.ex]||ST[b.ex];const rec=(d.kind||'strength')!=='strength';return `<div class="listrow" style="cursor:default"><div style="min-width:0"><div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div></div><span class="moveset">${(b.cond||rec)?esc(b.reps):`${b.sets} × ${esc(b.reps)}`}</span></div>`;}).join('')}
     </div>
     <p class="tiny muted" style="margin-top:12px">This session starts on its day from Today.</p>
     <div style="height:8px"></div>`);
@@ -2049,7 +2075,7 @@ function readyHTML(k){
             ${REORDER
               ? `<div class="move-ctl"><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="-1" aria-label="Move ${esc(e?e.name:'movement')} up" ${i===0?'disabled':''}>↑</button><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="1" aria-label="Move ${esc(e?e.name:'movement')} down" ${i===blocks.length-1?'disabled':''}>↓</button></div>`
               : `<span class="move-adj" role="group" aria-label="Difficulty for ${esc(e?e.name:'movement')}"><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="-1" aria-label="Easier variation" ${(len<2||curIx<=0)?'disabled':''}>‹</button><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="1" aria-label="Harder variation" ${(len<2||curIx>=len-1)?'disabled':''}>›</button></span>`}
-            <span class="moveset">${b.sets} × ${esc(b.reps)}</span>
+            <span class="moveset">${(b.cond||d.kind!=='strength')?esc(b.reps):`${b.sets} × ${esc(b.reps)}`}</span>
           </div>
         </div>`;}).join('')}
     </div>
@@ -2118,7 +2144,7 @@ function activeHTML(k,sess){
       <div class="kicker">Station ${pad2(idx+1)} of ${pad2(resolved.length)} · set ${Math.min(doneCount(sess,b.ex)+1,b.sets)} of ${b.sets}</div>
       <h1>${esc(e.name)}</h1>
       <div class="station-meta">
-        <span class="tag tag--sig">${b.sets} × ${esc(b.reps)}</span>
+        <span class="tag tag--sig">${b.cond?esc(b.reps):`${b.sets} × ${esc(b.reps)}`}</span>
         <button class="tag" data-act="level-info" style="cursor:pointer">Level ${b.lvl} ›</button>
         ${customName?`<span class="tag tag--sig">${esc(customName)}</span>`:''}
         <button class="tag" data-act="open-ex" data-ex="${b.ex}" style="cursor:pointer">Guide ›</button>
@@ -2148,7 +2174,7 @@ function logHTML(k,sess,b){
   const u=S.profile.units, band=isBandEx(b.ex);
   const rows=done.map(({s,i})=>`<div class="setdone">
       <span class="i"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="stroke:var(--signal);stroke-width:3.4;fill:none;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12.5l5.2 5.2L20 6.5"/></svg></span>
-      <span class="v">${esc(s.w||(band?'—':'BW'))}${s.w&&!band?` <span style="font-size:11px;color:var(--muted)">${u}</span>`:''} × ${esc(s.r)}</span>
+      <span class="v">${band?`${esc(s.w||'—')} × ${esc(s.r)}`:(s.w?`${esc(s.w)} <span style="font-size:11px;color:var(--muted)">${u}</span> × ${esc(s.r)}`:`${esc(s.r)} <span style="font-size:11px;color:var(--muted)">reps</span>`)}</span>
       <span class="t">set ${pad2(i+1)}</span>
       <button class="undo" type="button" data-act="undo-set" data-ex="${b.ex}" data-i="${i}" aria-label="Cancel set ${i+1}">Cancel set</button>
     </div>`).join('');
@@ -2162,14 +2188,14 @@ function draftFor(sess,exId){
   sess._draft=sess._draft||{};
   if(sess._draft[exId]) return sess._draft[exId];
   const e=entryFor(sess,exId);
-  const band=isBandEx(exId);
+  const band=isBandEx(exId), noLoad=isNoLoadEx(exId);
   const lastDone=[...e.sets].reverse().find(s=>s.done);
   if(lastDone){
     const w0=lastDone.w||'';
-    return (sess._draft[exId]={w:band?(BAND_COLORS.includes(w0)?w0:BAND_COLORS[0]):w0,r:lastDone.r||''});
+    return (sess._draft[exId]={w:noLoad?'':(band?(BAND_COLORS.includes(w0)?w0:BAND_COLORS[0]):w0),r:lastDone.r||''});
   }
   const sg=suggest(exId,todayKey());
-  return (sess._draft[exId]={w:band?BAND_COLORS[0]:(sg.today!=null?String(sg.today):''),r:String(sg.lo)});
+  return (sess._draft[exId]={w:noLoad?'':(band?BAND_COLORS[0]:(sg.today!=null?String(sg.today):'')),r:String(sg.lo)});
 }
 
 function doneHTML(k,sess){
@@ -2321,7 +2347,7 @@ function viewProgress(){
         <button type="button" class="swipe-del hold-del" data-hold="del-best" data-key="${b.at}" data-entry="${esc(b.sid||'')}" data-i="${b.sidx}" aria-label="Hold to delete this best set"><span>Hold to<br>delete</span><i class="hd-fill" aria-hidden="true"></i></button>
         <div class="prrow swiper">
           <div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${b.at?esc(dayName(b.at)):''}</div></div>
-          <div class="val">${b.w?esc(String(b.w))+'<span style="font-size:10px;color:var(--muted)">'+S.profile.units+'</span> × ':''}${(!b.w&&isBandEx(e.id)&&b.label)?esc(String(b.label))+' × ':''}${esc(String(b.r))}</div>
+          <div class="val">${b.w?esc(String(b.w))+'<span style="font-size:10px;color:var(--muted)">'+S.profile.units+'</span> × ':''}${(!b.w&&isBandEx(e.id)&&b.label)?esc(String(b.label))+' × ':''}${esc(String(b.r))}${(!b.w&&!(isBandEx(e.id)&&b.label))?'<span style="font-size:10px;color:var(--muted)"> reps</span>':''}</div>
         </div>
       </div>`).join(''):`<div class="empty">No sets logged yet.</div>`}
     </div>
@@ -2550,7 +2576,7 @@ function openSummary(k){
     return `<div class="swipe-row" data-swipe-row>
       <button class="swipe-del" data-act="delete-movement" data-key="${k}" data-ex="${b.ex}" aria-label="Remove movement">Delete</button>
       <div class="prrow swiper"><div style="min-width:0"><div class="nm">${esc((EX[b.ex]||ST[b.ex]||{name:b.ex}).name)}</div>
-      <div class="sub">${sets.map(x=>`${esc(x.w||'BW')}×${esc(x.r)}`).join(' · ')}</div></div>
+      <div class="sub">${sets.map(x=>{ const band=isBandEx(b.ex); if(band) return `${esc(x.w||'—')}×${esc(x.r)}`; return parseFloat(x.w)>0?`${esc(x.w)}×${esc(x.r)}`:`${esc(x.r)} reps`; }).join(' · ')}</div></div>
       <div class="val">${sets.length}<span style="font-size:10px;color:var(--muted)"> sets</span></div></div>
     </div>`;
   }).join('');
@@ -2614,8 +2640,9 @@ function bandCtlHTML(){
 /* ---------------- logger dock: inline snap wheels for weight and reps ---------------- */
 function dockWheelChoice(field){
   const sess=S.sessions[todayKey()]; const b=sess?currentBlock(sess):null; if(!b) return null;
-  const d=draftFor(sess,b.ex), u=S.profile.units, cond=!!b.cond, band=isBandEx(b.ex);
+  const d=draftFor(sess,b.ex), u=S.profile.units, cond=!!b.cond, band=isBandEx(b.ex), noLoad=isNoLoadEx(b.ex);
   if(field==='w'){
+    if(noLoad) return null;
     if(band){ const vals=BAND_COLORS.slice(); return {field:'w',title:'Band',kind:'band',unit:'',vals,cur:Math.max(0,vals.indexOf(d.w))}; }
     const step=u==='kg'?2.5:5, max=u==='kg'?250:500, vals=[];
     for(let v=0;v<=max+1e-6;v+=step) vals.push(Math.round(v*10)/10);
@@ -2691,16 +2718,16 @@ function syncDock(){
   if(!b){
     if(dock.innerHTML) dock.innerHTML='';
     dock.classList.remove('on','mini'); document.body.classList.remove('hasdock','dockmini');
-    dock.dataset.ex=''; dock.dataset.cond=''; dock.dataset.band='';
+    dock.dataset.ex=''; dock.dataset.cond=''; dock.dataset.band=''; dock.dataset.noload='';
     measureChrome();
     return;
   }
   const ent=ensureSets(sess,sess.dayId,b.ex);
   const doneN=ent.sets.filter(s=>s.done).length;
-  const u=S.profile.units, cond=!!b.cond, band=isBandEx(b.ex);
-  const same=!!dock.querySelector('.logbtn')&&dock.dataset.ex===b.ex&&dock.dataset.cond===String(cond)&&dock.dataset.band===String(band);
+  const u=S.profile.units, cond=!!b.cond, band=isBandEx(b.ex), noLoad=isNoLoadEx(b.ex);
+  const same=!!dock.querySelector('.logbtn')&&dock.dataset.ex===b.ex&&dock.dataset.cond===String(cond)&&dock.dataset.band===String(band)&&dock.dataset.noload===String(noLoad);
   if(!same){
-    dock.dataset.ex=b.ex; dock.dataset.cond=String(cond); dock.dataset.band=String(band);
+    dock.dataset.ex=b.ex; dock.dataset.cond=String(cond); dock.dataset.band=String(band); dock.dataset.noload=String(noLoad);
     const exn2=(EX[b.ex]||ST[b.ex]||{name:b.ex}).name;
     const hd=`<div class="dock-hd">
         <div class="dock-title">
@@ -2711,6 +2738,7 @@ function syncDock(){
       </div>`;
     dock.innerHTML=cond
       ? `${hd}<div class="dock-wheels"><div class="dwheel dnote"><div class="lab">Note</div><input id="inW" class="dnote-in" type="text" inputmode="text" value="" data-act="type" data-f="w" aria-label="Optional note, for example distance" placeholder="—"></div>${dockWheelHTML('r')}</div><button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`
+      : (noLoad||band===true&&false) ? `${hd}<div class="dock-wheels solo">${dockWheelHTML('r')}</div><button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`
       : `${hd}<div class="dock-wheels">${dockWheelHTML('w')}${dockWheelHTML('r')}</div><button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`;
   }
   const iw=$('inW');
@@ -2719,7 +2747,7 @@ function syncDock(){
   syncDockWheels(dock);
   const setN=Math.min(doneN+1,b.sets);
   const sub=dock.querySelector('[data-role="subset"]');
-  if(sub) sub.textContent=cond?`Set ${setN} of ${b.sets} · ${esc(String((b||{}).reps||''))}`:(band?`Set ${setN} of ${b.sets} · band`:`Set ${setN} of ${b.sets} · ${u}`);
+  if(sub) sub.textContent=cond?`Set ${setN} of ${b.sets} · ${esc(String((b||{}).reps||''))}`:(band?`Set ${setN} of ${b.sets} · band`:(noLoad?`Set ${setN} of ${b.sets} · reps only`:`Set ${setN} of ${b.sets} · ${u}`));
   const lb=dock.querySelector('.logbtn');
   if(lb) lb.textContent=cond?`Done ${setN} of ${b.sets}`:`Log set ${setN} of ${b.sets}`;
   const mini=dock.classList.contains('mini');
@@ -3032,11 +3060,10 @@ document.addEventListener('click',ev=>{
         if(other&&other.endedAt){ openSummary(key); break; }
         openDayPreview(dayId,key); break;
       }
-      const s=getSession(key,true,dayId);
-      if(!s) break;
-      if(!s.startedAt){ s.dayId=dayId; s.startedAt=Date.now(); autoSubstitute(s); save(); }
+      /* today's own tick is just a shortcut to the top of Today — never starts the session */
       if(location.hash!=='#/today'){ location.hash='#/today'; }
-      render(); toast('Showing '+P[dayId].title);
+      render();
+      try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){}
       break;
     }
     case 'preview-day': { openDayPreview(el.dataset.day,el.dataset.key||k); break; }
@@ -3118,11 +3145,11 @@ document.addEventListener('click',ev=>{
       }
       const wnum=parseFloat(d.w);
       if(!(r>0)){ toast('Add the reps you did.'); break; }
-      const band=isBandEx(exId);
+      const band=isBandEx(exId), noLoad=isNoLoadEx(exId);
       if(band&&!BAND_COLORS.includes(d.w)) d.w=BAND_COLORS[0];
       const ent=ensureSets(sess,sess.dayId,exId);
       const i=ent.sets.findIndex(s=>!s.done); if(i<0) break;
-      ent.sets[i]={w:band?d.w:(wnum>0?String(wnum):''),r:String(Math.round(r)),done:true};
+      ent.sets[i]={w:noLoad?'':(band?d.w:(wnum>0?String(wnum):'')),r:String(Math.round(r)),done:true};
       delete sess._draft[exId];
       startRest(b.rest||S.settings.rest);
       save();
