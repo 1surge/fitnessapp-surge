@@ -828,6 +828,30 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 
 [hidden]{display:none!important}
 #addMovList .listrow[disabled]{cursor:default}
+
+.bldtitle{display:block;margin-top:14px}
+.bldtitle span{display:block;font-family:var(--ui);font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.bldtitle input{width:100%;margin-top:6px;padding:12px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--floor);color:var(--chalk);font:inherit;font-size:16px;font-weight:700}
+.bldlist{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.bldmove{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 12px 11px}
+.bldtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bldtop .nm{font-weight:700;font-size:14px;min-width:0}
+.bldctls{display:flex;gap:7px;flex:0 0 auto}
+.bldctls .rungbtn{width:36px;height:38px;font-size:15px}
+.bld-remove{color:var(--signal)}
+.bldfields{display:grid;grid-template-columns:64px minmax(0,1fr) 78px;gap:8px;margin-top:10px}
+.bldfields label{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bldfields label span{font-family:var(--ui);font-size:8.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.bldfields input{width:100%;min-width:0;padding:9px 8px;border-radius:8px;border:1px solid var(--line2);background:var(--floor);color:var(--chalk);font:inherit;font-weight:700;font-size:14px;text-align:center}
+.bldfields input:focus{outline:none;border-color:var(--signal)}
+.bldempty{padding:20px 16px;text-align:center;margin-top:12px}
+.bldempty .nm{font-weight:800;font-size:15px}
+.bldempty .sub{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.45}
+.bldpick.bld-added{background:rgba(255,255,255,.045)}
+.bldpick.bld-added .chev{color:var(--signal)}
+/* Expert mode drops the beginner captions (sets x reps) — expert lifters read 3 x 8-10 as-is */
+body.expert .ms-cap{display:none}
+body.expert .rxlab small{display:none}
 </style>
 </head>
 <body>
@@ -948,7 +972,7 @@ const isBlocked=id=>exNeeds(id).some(t=>S.equipment[t]===false);
 
 /* ---------------- state ---------------- */
 function blank(){
-  return {v:5,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},orders:{},plan:null,added:{},level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''}};
+  return {v:5,mode:'auto',profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},orders:{},plan:null,added:{},prog:{days:{},order:[]},custRungs:{},level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''}};
 }
 let S=null;
 /* storage choice: 'device' or 'folder'. Folder handle lives in memory + IndexedDB. */
@@ -979,16 +1003,35 @@ function normalize(o){
   Object.keys(o.sessions).forEach(k=>{ if(o.sessions[k]&&o.sessions[k].cancelled) delete o.sessions[k]; });
   o.top=Object.assign(b.top,o.top||{});
   if(o.top.type==='music') o.top.type='none';
+  o.mode=(o.mode==='expert')?'expert':'auto';
+  /* Expert custom programme: days built from scratch, each with explicit sets / reps / rest. */
+  o.prog=(o.prog&&typeof o.prog==='object'&&o.prog.days&&typeof o.prog.days==='object')?o.prog:{days:{},order:[]};
+  Object.keys(o.prog.days).forEach(id=>{
+    const d=o.prog.days[id];
+    if(!d||typeof d!=='object'||!Array.isArray(d.blocks)){ delete o.prog.days[id]; return; }
+    const blocks=d.blocks.filter(b=>b&&EX[b.ex]).map(b=>({ex:b.ex,sets:clamp(+b.sets||1,1,10),reps:String(b.reps||'8–10').slice(0,24),rest:clamp(+b.rest||0,0,600),note:b.note||''}));
+    if(!blocks.length){ delete o.prog.days[id]; return; }
+    d.id=id; d.custom=true; d.kind='strength';
+    d.title=String(d.title||'Day').slice(0,40);
+    d.subtitle=d.subtitle||'Custom day'; d.purpose=d.purpose||'';
+    d.duration=blocks.length+(blocks.length===1?' movement':' movements');
+    d.focus=d.focus||'Custom'; d.blocks=blocks;
+    d.warmup=Array.isArray(d.warmup)?d.warmup:((P.A&&P.A.warmup)||[]);
+    d.cooldown=Array.isArray(d.cooldown)?d.cooldown:((P.A&&P.A.cooldown)||[]);
+  });
+  if(!Array.isArray(o.prog.order)||!o.prog.order.length) o.prog.order=Object.keys(o.prog.days);
+  o.custRungs=(o.custRungs&&typeof o.custRungs==='object')?o.custRungs:{};
   o.plan=(o.plan&&typeof o.plan==='object')?o.plan:null;
   if(o.plan){
     if(o.plan.goal&&!GOALS[o.plan.goal]) o.plan.goal='';
     if(Array.isArray(o.plan.schedule)){
-      o.plan.schedule=o.plan.schedule.map(v=>(v&&P[v])?v:'').slice(0,7);
+      o.plan.schedule=o.plan.schedule.map(v=>(v&&(P[v]||o.prog.days[v]))?v:'').slice(0,7);
       while(o.plan.schedule.length<7) o.plan.schedule.push('');
     } else { o.plan.schedule=null; }
-    o.plan.days=clamp(+o.plan.days||((o.plan.schedule||[]).filter(Boolean).length)||3,2,5);
-    o.plan.minutes=+o.plan.minutes||45;
-    if(o.plan.schedV!==2){
+    const customPlan=o.mode==='expert'||o.plan.custom||o.plan.schedV===3;
+    o.plan.days=clamp(+o.plan.days||((o.plan.schedule||[]).filter(Boolean).length)||3,customPlan?1:2,customPlan?7:5);
+    if(!(customPlan&&o.plan.schedV===3)) o.plan.minutes=+o.plan.minutes||45;
+    if(o.plan.schedV!==2&&o.plan.schedV!==3){
       const g=GOALS[o.plan.goal]?o.plan.goal:'fitness';
       o.plan.schedule=buildSchedule(g,o.plan.days);
       o.plan.schedV=2;
@@ -1237,6 +1280,14 @@ function exerciseBasePreset(exId, lv){
   return {sets:rx.sets,repLo:q.lo,repHi:q.hi,rest:rx.rest};
 }
 function defaultVariantFor(dayId,baseEx,lv){
+  /* Expert custom days keep exactly the movement chosen in the builder. Arrow swaps on a custom
+     day are stored per day (S.custRungs) so choices made in Auto mode never bleed in. */
+  const dy=P[dayId];
+  if(dy&&dy.custom){
+    const cr=S.custRungs&&S.custRungs[dayId+'|'+baseEx];
+    if(cr!=null){ const L=ladderListFor(baseEx), pick=L[clamp(cr|0,0,L.length-1)]; if(pick&&!isBlocked(pick)) return pick; }
+    return baseEx;
+  }
   /* An explicit arrow choice always wins */
   const o=S.levels&&S.levels[baseEx];
   if(o&&o.rung!=null){
@@ -1255,9 +1306,14 @@ function resolveBlock(dayId,exId,forceVariant){
   const isStrength=(day.kind||'strength')==='strength';
   const st=lvState(base.ex);
   const cfg=st.custom?{...st.custom}:{...stageSettings(st.lv)};
-  /* The Level reshapes strength days only. Recovery days keep the program's numbers. */
+  const customDay=!!day.custom;
+  /* The Level reshapes automatic strength days only. Recovery days and custom days keep explicit numbers. */
   let variant=isStrength?defaultVariantFor(dayId,base.ex,st.lv):base.ex;
   if(isStrength&&forceVariant&&(EX[forceVariant]||ST[forceVariant])) variant=forceVariant;
+  if(customDay){
+    return {...base,ex:variant,baseEx:base.ex,note:base.note||'',lvl:st.lv,custom:null,customPreset:'',presetName:'',
+      cond:isCondBlock(base),rxCls:'custom',sets:clamp(+base.sets||1,1,10),reps:String(base.reps||'8–10').slice(0,24),rest:clamp(+base.rest||0,0,600),effectiveReps:String(base.reps||'8–10')};
+  }
   const rx=rxFor(variant,st.lv);
   const cond=isStrength?rx.timed:isCondBlock(base);
   const block={...base,ex:variant,baseEx:base.ex,note:base.note||'',lvl:st.lv,custom:st.custom||null,customPreset:st.customPreset||'',presetName:st.customPreset||(st.custom?'Custom':''),cond,rxCls:rx.cls};
@@ -1477,6 +1533,7 @@ function trainingDaysPerWeek(){ const sc=scheduleOf(); return sc?(sc.filter(Bool
 function planMaxBlocks(dayId){
   const mins=+(S.plan&&S.plan.minutes)||0;
   const d=P[dayId]; if(!d||!d.blocks) return 0;
+  if(d.custom) return d.blocks.length;
   if(!mins) return 0;
   const n=mins<=30?4:mins<=45?5:mins<=60?7:mins<=75?9:d.blocks.length;
   return Math.min(n,d.blocks.length);
@@ -1881,6 +1938,7 @@ setInterval(()=>{
 
 /* ---------------- tempo strip ---------------- */
 function tempoHTML(exId,key){
+  if(S&&S.mode==='expert') return '';   /* no hand-holding hints in Expert mode */
   const sg=suggest(exId,key), u=S.profile.units;
   if(sg.cond){
     const dayId=S.sessions[key]&&S.sessions[key].dayId;
@@ -1987,10 +2045,10 @@ function openAddMovementSheet(dayId){
   openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">${esc(day.title||'Today')}</div>
       <h2 class="disp" style="font-size:32px;margin-top:4px">Add a movement</h2></div>
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <button type="button" class="listrow" data-act="add-movement-auto" style="margin-top:12px;text-align:left">
+    ${S.mode==='expert'?'':`<button type="button" class="listrow" data-act="add-movement-auto" style="margin-top:12px;text-align:left">
       <div style="min-width:0"><div class="nm">Auto-pick for this day</div>
       <div class="sub">${pick?`Suggestion: ${esc(pickEx.name)}`:'Nothing left to suggest — pick one from the list below.'}</div></div>
-      <span class="chip chip--sm">Auto</span></button>
+      <span class="chip chip--sm">Auto</span></button>`}
     <div class="search" style="margin-top:12px">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex:0 0 auto"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="addMovQ" type="search" aria-label="Search lifts to add" placeholder="Search lifts by name or muscle" autocomplete="off">
@@ -2025,6 +2083,13 @@ function movesetHTML(b,rec){
 function rxTagHTML(b){
   if(b.cond) return `<span class="tag tag--sig">${esc(b.reps)}</span>`;
   return `<span class="tag tag--sig rxlab"><b>${b.sets} × ${esc(b.reps)}</b><small>sets × reps</small></span>`;
+}
+/* ---------------- custom (Expert) programme ---------------- */
+function applyCustomProg(){
+  if(!S) return;
+  Object.keys(P).forEach(id=>{ if(String(id).indexOf('CD-')===0) delete P[id]; });
+  const days=(S.prog&&S.prog.days)||{};
+  Object.keys(days).forEach(id=>{ P[id]=days[id]; });
 }
 /* ---------------- share ---------------- */
 function shareUrl(){
@@ -2086,10 +2151,16 @@ const Q_DAYS=[
   {id:4,name:'4 days a week',line:'A steady rhythm.'},
   {id:5,name:'5 days a week',line:'Most days.'}
 ];
-const Q_TOTAL=4;
+const Q_MODES=[
+  {id:'auto',name:'Auto',line:'Answer a few questions and SURGE builds the plan for you. Best if you are new to the gym.'},
+  {id:'expert',name:'Expert / Custom',line:'Build every training day and every movement yourself — sets, reps and rest included.'}
+];
+function qModeOf(q){ return q&&q.mode==='expert'?'expert':'auto'; }
+function qSteps(q){ return qModeOf(q)==='expert'?['mode','expert']:['mode','goal','time','days','summary']; }
+function qStepId(q){ const st=qSteps(q); return st[clamp(q.step|0,0,st.length-1)]; }
 function newQuestionnaire(retake){
   const p=S.plan||{};
-  return {step:0,goal:p.goal||'',minutes:p.minutes||45,days:clamp(p.days||3,2,5),units:S.profile.units||'lb',retake:!!retake,schedule:Array.isArray(p.schedule)?p.schedule.slice():null};
+  return {step:0,mode:(S.mode==='expert'?'expert':'auto'),goal:p.goal||'',minutes:p.minutes||45,days:clamp(p.days||3,2,5),units:S.profile.units||'lb',retake:!!retake,schedule:(Array.isArray(p.schedule)&&!p.custom&&p.schedV!==3)?p.schedule.slice():null};
 }
 function qPreviewSchedule(q){
   const wds=q.schedule?q.schedule.map((v,i)=>v?i:-1).filter(i=>i>=0):null;
@@ -2097,23 +2168,44 @@ function qPreviewSchedule(q){
   return buildSchedule(q.goal||'fitness',+q.days,keep);
 }
 function qCanNext(q){
-  return q.step===0?!!q.goal:q.step===1?!!q.minutes:q.step===2?!!q.days:true;
+  const id=qStepId(q);
+  if(id==='mode') return q.mode==='auto'||q.mode==='expert';
+  if(id==='goal') return !!q.goal;
+  if(id==='time') return !!q.minutes;
+  if(id==='days') return !!q.days;
+  return true;
 }
 function qHTML(){
-  const q=QS||newQuestionnaire(false), step=q.step;
+  const q=QS||newQuestionnaire(false), steps=qSteps(q), step=q.step, id=qStepId(q), total=steps.length;
+  const qno=id==='mode'?'Setup':`Question ${step+1} of ${total}`;
   let body='';
-  if(step===0){
-    body=`<div class="kicker">Question 1 of ${Q_TOTAL}</div>
+  if(id==='mode'){
+    body=`<div class="kicker">${qno}</div>
+      <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">How hands-on do you want to be?</h1>
+      <p class="small muted" style="margin-top:10px;max-width:42ch">This sets up the whole app. You can switch later by retaking this questionnaire from You.</p>
+      <div class="qopts">${Q_MODES.map(o=>`<button class="qopt" data-act="q-pick" data-f="mode" data-v="${o.id}" aria-pressed="${(q.mode||'auto')===o.id}"><span class="qn"><b>${esc(o.name)}</b><small>${esc(o.line)}</small></span><span class="qradio" aria-hidden="true"></span></button>`).join('')}</div>`;
+  } else if(id==='expert'){
+    body=`<div class="kicker">${qno}</div>
+      <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">Build it your way</h1>
+      <p class="small muted" style="margin-top:10px;max-width:42ch">Next is a short setup process where you build the plan from a blank sheet:</p>
+      <div class="panel" style="margin-top:14px;padding:4px 14px">
+        <div class="listrow"><div><div class="nm">1 · Pick your training days</div><div class="sub">Any days you want, 1 to 7 a week.</div></div></div>
+        <div class="listrow"><div><div class="nm">2 · Build each day</div><div class="sub">Choose every movement from the library — search by name or muscle.</div></div></div>
+        <div class="listrow" style="border-bottom:0"><div><div class="nm">3 · Set the numbers</div><div class="sub">Sets, reps and rest for every movement, exactly as you want them.</div></div></div>
+      </div>
+      <p class="tiny muted" style="margin-top:12px">Expert mode is a clean slate: no automatically built routine, no Level scaling, and no beginner tips or tour. Your numbers stay exactly as you set them unless you change them.</p>`;
+  } else if(id==='goal'){
+    body=`<div class="kicker">${qno}</div>
       <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">What are you after?</h1>
       <p class="small muted" style="margin-top:10px;max-width:40ch">Pick the closest one. You can retake this any time from You.</p>
       <div class="qopts">${Q_GOALS.map(o=>`<button class="qopt" data-act="q-pick" data-f="goal" data-v="${o.id}" aria-pressed="${q.goal===o.id}"><span class="qn"><b>${esc(o.name)}</b><small>${esc(o.line)}</small></span><span class="qradio" aria-hidden="true"></span></button>`).join('')}</div>`;
-  } else if(step===1){
-    body=`<div class="kicker">Question 2 of ${Q_TOTAL}</div>
+  } else if(id==='time'){
+    body=`<div class="kicker">${qno}</div>
       <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">How long have you got?</h1>
       <p class="small muted" style="margin-top:10px;max-width:40ch">A typical session from start to finish. Shorter sessions show fewer movements.</p>
       <div class="qopts">${Q_TIME.map(o=>`<button class="qopt" data-act="q-pick" data-f="minutes" data-v="${o.id}" aria-pressed="${q.minutes===+o.id}"><span class="qn"><b>${esc(o.name)}</b><small>${esc(o.line)}</small></span><span class="qradio" aria-hidden="true"></span></button>`).join('')}</div>`;
-  } else if(step===2){
-    body=`<div class="kicker">Question 3 of ${Q_TOTAL}</div>
+  } else if(id==='days'){
+    body=`<div class="kicker">${qno}</div>
       <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">How many days a week?</h1>
       <p class="small muted" style="margin-top:10px;max-width:40ch">Pick what you can keep up. You can change the exact days later.</p>
       <div class="qopts">${Q_DAYS.map(o=>`<button class="qopt" data-act="q-pick" data-f="days" data-v="${o.id}" aria-pressed="${q.days===+o.id}"><span class="qn"><b>${esc(o.name)}</b><small>${esc(o.line)}</small></span><span class="qradio" aria-hidden="true"></span></button>`).join('')}</div>`;
@@ -2136,18 +2228,20 @@ function qHTML(){
         <button class="btn" data-act="q-units" data-u="kg" aria-pressed="${q.units==='kg'}">KG</button>
       </div>`;
   }
+  const last=step>=total-1;
+  const finishLabel=qModeOf(q)==='expert'?'Start setup':'Build my plan';
   return `<div class="fade">
     <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding-top:calc(var(--safe-t) + 18px) var(--pad) 4px">
       <div class="wordmark">SURGE<i>.</i></div>
       ${q.retake?`<button class="tiny muted" data-act="q-close" style="text-decoration:underline">Cancel</button>`:''}
     </div>
     <div class="sect qwrap" style="padding:8px var(--pad) 24px">
-      <div class="qdots" aria-hidden="true">${Array.from({length:Q_TOTAL},(_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div>
+      <div class="qdots" aria-hidden="true">${Array.from({length:total},(_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div>
       ${body}
       <div class="qnav">
         ${step>0?`<button class="btn" data-act="q-back">Back</button>`:''}
-        ${step<Q_TOTAL-1?`<button class="btn btn--primary" data-act="q-next" ${qCanNext(q)?'':'disabled'}>Next</button>`
-          :`<button class="btn btn--primary" data-act="q-finish">Build my plan</button>`}
+        ${last?`<button class="btn btn--primary" data-act="q-finish">${finishLabel}</button>`
+              :`<button class="btn btn--primary" data-act="q-next" ${qCanNext(q)?'':'disabled'}>Next</button>`}
       </div>
     </div>
   </div>`;
@@ -2169,12 +2263,18 @@ function startQuestionnaire(retake){
 }
 function finishQuestionnaire(){
   const q=QS; if(!q) return;
+  if(qModeOf(q)==='expert'){
+    QS=null;
+    startBuilder({fresh:true});
+    return;
+  }
   if(!q.goal||!q.minutes||!q.days){ toast('Pick an option to continue.'); return; }
   const first=!S.profile.onboarded;
-  const needTour=!S.profile.tourDone;
+  const needTour=!S.profile.tourDone&&qModeOf(q)!=='expert';
   const sc=qPreviewSchedule(q);
-  S.plan=Object.assign({},S.plan||{},{goal:q.goal,minutes:+q.minutes,days:+q.days,schedule:sc,setAt:Date.now(),schedV:2});
-  { const tk=todayKey(), ts=S.sessions[tk]; if(ts&&!ts.startedAt) ts.maxBlocks=planMaxBlocks(dayForDate(tk)); }
+  S.mode='auto';
+  S.plan=Object.assign({},S.plan||{},{goal:q.goal,minutes:+q.minutes,days:+q.days,schedule:sc,setAt:Date.now(),schedV:2,custom:false});
+  const tk=todayKey(), ts=S.sessions[tk]; if(ts&&!ts.startedAt) delete S.sessions[tk];
   S.profile.units=q.units||S.profile.units||'lb';
   S.profile.onboarded=true;
   QS=null;
@@ -2182,6 +2282,170 @@ function finishQuestionnaire(){
   save(); render();
   if(!first) toast('Plan updated.');
   if(needTour) maybeStartTour(450);
+}
+
+/* ---------------- Expert / Custom plan builder ----------------
+   Full set-up flow: weekdays -> build each day from an empty sheet (library picker with
+   search, per-movement sets / reps / rest, reorder, remove) -> review -> save. */
+let BUILDER=null;
+function bldEnsureDays(){
+  if(!BUILDER) return;
+  BUILDER.weekdays.forEach(wd=>{
+    if(!BUILDER.daysByWd[wd]) BUILDER.daysByWd[wd]={id:null,wd,title:'',blocks:[]};
+  });
+}
+function bldCurWd(){ return BUILDER&&BUILDER.step>0&&BUILDER.step<=BUILDER.weekdays.length?BUILDER.weekdays[BUILDER.step-1]:null; }
+function bldCurDay(){ const wd=bldCurWd(); return wd!=null?BUILDER.daysByWd[wd]:null; }
+function startBuilder(opts){
+  opts=opts||{};
+  const prefill=!opts.fresh&&S.profile.onboarded&&S.mode==='expert'&&S.prog&&S.prog.days&&Object.keys(S.prog.days).length>0;
+  const sc=scheduleOf();
+  const weekdays=[]; const daysByWd={};
+  if(prefill&&sc){
+    sc.forEach((id,wd)=>{
+      if(!id) return;
+      const day=(S.prog.days||{})[id]||(P[id]&&P[id].custom?P[id]:null);
+      if(!day) return;
+      weekdays.push(wd);
+      daysByWd[wd]={id,wd,title:day.title||'',blocks:(day.blocks||[]).map(b=>({ex:b.ex,sets:b.sets,reps:b.reps,rest:b.rest,note:b.note||''}))};
+    });
+  }
+  BUILDER={step:0,weekdays,daysByWd,units:S.profile.units||'lb',editing:!!S.profile.onboarded};
+  closeSheet();
+  render();
+}
+function renderBuilder(r){
+  stopVideos(document);
+  document.body.classList.add('inq');
+  $('view').innerHTML=builderHTML();
+  const dock=$('dock'); if(dock){ dock.innerHTML=''; dock.classList.remove('on','mini'); }
+  document.body.classList.remove('hasdock','dockmini');
+  window.scrollTo(0,0);
+  lastRenderRoute=r;
+}
+function builderHTML(){
+  const B=BUILDER; if(!B) return '';
+  const N=B.weekdays.length, step=B.step, total=N+2;
+  let body='';
+  if(step===0){
+    body=`<div class="kicker">Step 1 of ${total}</div>
+      <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">Which days do you train?</h1>
+      <p class="small muted" style="margin-top:10px;max-width:42ch">Pick your days, then build each one from scratch — every movement, set, rep and rest. You can edit it any time from You.</p>
+      <div class="wdrow" role="group" aria-label="Training days" style="margin-top:18px">
+        ${WEEKDAY_NAMES.map((nm,i)=>{const on=B.weekdays.includes(i); const d=B.daysByWd[i]; return `<button class="wdpick" type="button" data-act="bld-wd" data-wd="${i}" aria-pressed="${on}"><b>${nm[0]}</b><span>${nm}</span><em>${on?((d&&d.blocks.length)?(d.blocks.length+(d.blocks.length===1?' move':' moves')):'Day'):'—'}</em></button>`;}).join('')}
+      </div>
+      <p class="tiny muted" style="margin-top:12px">${N?(N+' '+(N===1?'day':'days')+' selected'):'Pick at least one day.'}</p>`;
+  } else if(step<=N){
+    const wd=bldCurWd(), d=bldCurDay();
+    body=`<div class="kicker">Step ${step+1} of ${total} · Day ${step} of ${N} · ${WEEKDAY_LONG[wd]}</div>
+      <h1 class="disp" style="font-size:clamp(30px,9vw,40px);margin-top:8px">Build ${esc(WEEKDAY_LONG[wd])}</h1>
+      <p class="small muted" style="margin-top:8px">Name the day, add movements from the library, then set the numbers for each one.</p>
+      <label class="bldtitle"><span>Day name</span><input id="bldDayTitle" type="text" maxlength="28" value="${esc(d.title||('Day '+step))}" placeholder="Day ${step}" data-wd="${wd}" autocomplete="off"></label>
+      <div class="between" style="margin-top:16px"><div class="kicker">Movements</div><button type="button" class="chip chip--sm" data-act="bld-open-pick">+ Add movement</button></div>
+      ${d.blocks.length?`<div class="bldlist">${d.blocks.map((b,i)=>{const e=EX[b.ex]||{name:b.ex};return `<div class="bldmove" data-ex="${esc(b.ex)}">
+          <div class="bldtop"><div class="nm">${pad2(i+1)} · ${esc(e.name)}</div>
+            <div class="bldctls">
+              <button type="button" class="rungbtn" data-act="bld-up" data-i="${i}" aria-label="Move up" ${i===0?'disabled':''}>↑</button>
+              <button type="button" class="rungbtn" data-act="bld-down" data-i="${i}" aria-label="Move down" ${i===d.blocks.length-1?'disabled':''}>↓</button>
+              <button type="button" class="rungbtn bld-remove" data-act="bld-remove" data-i="${i}" aria-label="Remove ${esc(e.name)}">×</button>
+            </div></div>
+          <div class="bldfields">
+            <label><span>Sets</span><input type="number" inputmode="numeric" min="1" max="10" value="${esc(String(b.sets))}" data-bld="sets" data-i="${i}"></label>
+            <label><span>Reps</span><input type="text" value="${esc(String(b.reps))}" data-bld="reps" data-i="${i}" autocomplete="off" placeholder="8–10"></label>
+            <label><span>Rest (s)</span><input type="number" inputmode="numeric" min="0" max="600" step="5" value="${esc(String(b.rest))}" data-bld="rest" data-i="${i}"></label>
+          </div>
+        </div>`;}).join('')}</div>`:`<div class="panel bldempty"><div class="nm">Nothing here yet</div><div class="sub">Add your first movement from the library. Pick as many as you like — search by name or muscle.</div><button type="button" class="btn btn--primary" style="margin-top:14px" data-act="bld-open-pick">+ Add movement</button></div>`}
+      <p class="tiny muted" style="margin-top:12px">${d.blocks.length} ${d.blocks.length===1?'movement':'movements'} on this day.</p>`;
+  } else {
+    body=`<div class="kicker">Step ${total} of ${total} · Review</div>
+      <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">Your custom week</h1>
+      <p class="small muted" style="margin-top:10px">Everything here is exactly what you set. Tap a day to adjust it before saving.</p>
+      <div class="panel" style="margin-top:14px;padding:4px 14px">
+        ${B.weekdays.map((wd,i)=>{const d=B.daysByWd[wd]; const bl=d?d.blocks:[]; return `<button type="button" class="listrow" data-act="bld-goto" data-step="${i+1}" style="text-align:left"><div style="min-width:0"><div class="nm">${esc(WEEKDAY_LONG[wd])} · ${esc(d&&d.title?d.title:'Day '+(i+1))}</div><div class="sub">${bl.length} ${bl.length===1?'movement':'movements'}${bl.length?' · '+esc(bl.slice(0,3).map(b=>(EX[b.ex]||{name:b.ex}).name).join(', '))+(bl.length>3?' …':''):''}</div></div><span class="chev">›</span></button>`;}).join('')}
+      </div>
+      <div class="kicker" style="margin-top:18px">Weight units</div>
+      <div class="units2" role="group" aria-label="Units" style="margin-top:10px;max-width:220px">
+        <button type="button" class="btn" data-act="bld-units" data-u="lb" aria-pressed="${B.units!=='kg'}">LB</button>
+        <button type="button" class="btn" data-act="bld-units" data-u="kg" aria-pressed="${B.units==='kg'}">KG</button>
+      </div>
+      <p class="tiny muted" style="margin-top:14px">Expert mode is a clean slate: no automatically built routine, no Level scaling and no beginner tips. Your numbers stay exactly as entered unless you edit them here.</p>`;
+  }
+  const canNext=step===0?(N>0):(step<=N?!!(bldCurDay()&&bldCurDay().blocks.length):true);
+  const last=step>=total-1;
+  return `<div class="fade"><div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding-top:calc(var(--safe-t) + 18px) var(--pad) 4px">
+      <div class="wordmark">SURGE<i>.</i></div>
+      <button class="tiny muted" type="button" data-act="bld-cancel" style="text-decoration:underline">${B.editing?'Cancel':'Close'}</button>
+    </div>
+    <div class="sect qwrap" style="padding:8px var(--pad) 24px">
+      <div class="qdots" aria-hidden="true">${Array.from({length:total},(_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div>
+      ${body}
+      <div class="qnav">
+        ${step>0?`<button type="button" class="btn" data-act="bld-back">Back</button>`:''}
+        ${last?`<button type="button" class="btn btn--primary" data-act="bld-finish">${B.editing?'Save plan':'Build my plan'}</button>`
+              :`<button type="button" class="btn btn--primary" data-act="bld-next" ${canNext?'':'disabled'}>${step===0?'Next':(step<N?'Next day':'Review')}</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+function bldPickCountText(){
+  if(!BUILDER) return '';
+  const wd=bldCurWd(); const d=wd!=null?BUILDER.daysByWd[wd]:null;
+  return (d?d.blocks.length:0)+' selected';
+}
+function openBldPickSheet(){
+  if(!BUILDER) return;
+  const wd=bldCurWd(); const d=wd!=null?BUILDER.daysByWd[wd]:null; if(!d) return;
+  const added=new Set(d.blocks.map(b=>b.ex));
+  const lifts=(D.exercises||[]).filter(e=>!isBlocked(e.id)).slice().sort((a,b)=>(added.has(a.id)-added.has(b.id))||a.name.localeCompare(b.name));
+  const rows=lifts.map(e=>{
+    const on=added.has(e.id);
+    const eq=e.equipment&&e.equipment!=='None'?e.equipment:'Bodyweight';
+    const sub=[(e.primary||[]).slice(0,2).join(' · '),eq].join(' · ');
+    const searchable=[e.name,(e.groups||[]).join(' '),(e.primary||[]).join(' '),(e.equipment||'')].join(' ').toLowerCase();
+    return `<button type="button" class="listrow bldpick${on?' bld-added':''}" data-bld-row data-act="bld-pick-toggle" data-ex="${esc(e.id)}" data-search="${esc(searchable)}" aria-pressed="${on}"><div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${esc(sub)}</div></div><span class="chev">${on?'✓':'+'}</span></button>`;
+  }).join('');
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">${esc(WEEKDAY_LONG[wd])}${d.title?' · '+esc(d.title):''}</div>
+      <h2 class="disp" style="font-size:32px;margin-top:4px">Add movements</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="search" style="margin-top:12px">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex:0 0 auto"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="bldMovQ" type="search" aria-label="Search lifts" placeholder="Search lifts by name or muscle" autocomplete="off">
+    </div>
+    <div class="between" style="margin-top:10px"><span class="tiny muted" id="bldPickCount">${d.blocks.length} selected</span><button type="button" class="chip chip--sm is-on" data-act="bld-pick-done">Done</button></div>
+    <div id="bldPickList" style="margin-top:4px">${rows}</div>
+    <div class="empty" id="bldPickEmpty" hidden>No lifts match that search.</div>
+    <div style="height:10px"></div>`);
+}
+function finishBuilder(){
+  if(!BUILDER) return;
+  bldEnsureDays();
+  if(!BUILDER.weekdays.length){ toast('Pick at least one training day.'); return; }
+  for(const wd of BUILDER.weekdays){
+    const d=BUILDER.daysByWd[wd];
+    if(!d||!d.blocks.length){ toast('Add at least one movement to '+WEEKDAY_LONG[wd]+'.'); BUILDER.step=BUILDER.weekdays.indexOf(wd)+1; render(); return; }
+  }
+  const stamp=Date.now().toString(36);
+  const prog={days:Object.assign({},(S.prog&&S.prog.days)||{}),order:(S.prog&&S.prog.order?S.prog.order.slice():[])};
+  const sched=['','','','','','',''];
+  BUILDER.weekdays.forEach((wd,i)=>{
+    const d=BUILDER.daysByWd[wd];
+    const id=d.id||('CD-'+stamp+'-'+(i+1));
+    const blocks=d.blocks.map(b=>({ex:b.ex,sets:clamp(+b.sets||1,1,10),reps:(String(b.reps==null?'':b.reps).trim().slice(0,24))||'8–10',rest:clamp(+b.rest||0,0,600),note:b.note||''}));
+    const title=(d.title||'').trim().slice(0,40)||('Day '+(i+1));
+    prog.days[id]={id,title,subtitle:'Custom day',kind:'strength',purpose:'',duration:blocks.length+(blocks.length===1?' movement':' movements'),focus:'Custom',warmup:(P.A&&P.A.warmup)||[],cooldown:(P.A&&P.A.cooldown)||[],blocks,custom:true};
+    if(!prog.order.includes(id)) prog.order.push(id);
+    sched[wd]=id;
+  });
+  S.prog=prog; applyCustomProg();
+  S.mode='expert';
+  S.profile.units=BUILDER.units==='kg'?'kg':'lb';
+  S.profile.tourDone=true; S.profile.onboarded=true;
+  S.plan=Object.assign({},S.plan||{},{goal:(S.plan&&S.plan.goal)||'',minutes:0,days:BUILDER.weekdays.length,schedule:sched,setAt:Date.now(),schedV:3,custom:true});
+  const tk=todayKey(), ts=S.sessions[tk]; if(ts&&!ts.startedAt) delete S.sessions[tk];
+  const firstSave=!BUILDER.editing;
+  BUILDER=null;
+  closeSheet(); document.body.classList.remove('inq'); save(); render();
+  toast(firstSave?'Custom plan built.':'Custom plan saved.');
 }
 
 /* ---------------- schedule editor ---------------- */
@@ -2291,15 +2555,15 @@ function readyHTML(k){
       <div class="station-meta">
         <span class="tag">${blocks.length} movements</span>
         <span class="tag ${d.kind==='strength'?'tag--sig':''}">${d.kind==='strength'?'Strength':'Recovery'}</span>
-        <button class="tag" data-act="level-info" style="cursor:pointer">Level ${levelOf()} ›</button>
+        ${S.mode==='expert'?`<span class="tag">Expert</span>`:`<button class="tag" data-act="level-info" style="cursor:pointer">Level ${levelOf()} ›</button>`}
       </div>
       <button class="btn btn--primary btn--block" style="margin-top:16px;height:56px" data-act="start" data-day="${dayId}">
         Start ${esc(d.title)}
       </button>
-      <details class="disc disc--flat" style="margin-top:12px">
+      ${d.purpose?`<details class="disc disc--flat" style="margin-top:12px">
         <summary><span><b>About this session</b></span><svg class="disc-chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <p class="small muted" style="margin-top:8px">${esc(d.purpose)}</p>
-      </details>
+      </details>`:''}
     </div>
     <div class="panel sect">
       <div class="head"><h2>Today's movements</h2>
@@ -2393,7 +2657,7 @@ function activeHTML(k,sess){
       <h1>${esc(e.name)}</h1>
       <div class="station-meta">
         ${rxTagHTML(b)}
-        <button class="tag" data-act="level-info" style="cursor:pointer">Level ${b.lvl} ›</button>
+        ${S.mode==='expert'?'':`<button class="tag" data-act="level-info" style="cursor:pointer">Level ${b.lvl} ›</button>`}
         ${customName?`<span class="tag tag--sig">${esc(customName)}</span>`:''}
         <button class="tag" data-act="open-ex" data-ex="${b.ex}" style="cursor:pointer">Guide ›</button>
       </div>
@@ -2570,7 +2834,7 @@ function viewProgress(){
 
   return `<div class="fade">
     <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding:calc(var(--safe-t) + 18px) var(--pad) 4px">
-      <div class="wordmark">SURGE<i>.</i></div><div class="tiny muted">${keys.length?keys.length+' sessions':'no sessions yet'} · Level ${levelOf()}</div>
+      <div class="wordmark">SURGE<i>.</i></div><div class="tiny muted">${keys.length?keys.length+' sessions':'no sessions yet'}${S.mode==='expert'?'':' · Level '+levelOf()}</div>
     </div>
     <div class="sect" style="padding:8px var(--pad) 4px">
       <div class="kicker">The record</div>
@@ -2619,6 +2883,10 @@ function viewYou(){
   const offN=EQUIP_LIST.filter(([k])=>S.equipment[k]===false).length;
   const L=levelState();
   const goalName=(S.plan&&GOALS[S.plan.goal]&&GOALS[S.plan.goal].name)||'No goal yet';
+  const isExpert=S.mode==='expert';
+  const expSched=(S.plan&&Array.isArray(S.plan.schedule))?S.plan.schedule:[];
+  const expDays=expSched.filter(Boolean).length;
+  const expMoves=expSched.reduce((n,id)=>n+((P[id]&&P[id].blocks&&P[id].blocks.length)||0),0);
   const planSub=(S.plan&&S.plan.minutes?(minutesText(S.plan.minutes)+' a session · '):'')+(S.plan?(S.plan.days+(S.plan.days===1?' day':' days')+' a week'):'Take the questionnaire to build your week');
   const scNow=scheduleOf();
   const schedText=scNow?scNow.map((v,i)=>v?WEEKDAY_NAMES[i]:'').filter(Boolean).join(' · '):'Mon – Fri';
@@ -2633,12 +2901,19 @@ function viewYou(){
     </div>
     <div class="panel sect">
       <div class="head"><h2>Plan</h2><button class="tiny muted" data-act="q-retake" style="text-decoration:underline">Retake</button></div>
+      ${isExpert?`
+      <div class="listrow"><div><div class="nm">Custom plan</div><div class="sub">${expDays} ${expDays===1?'day':'days'} a week · ${expMoves} movements</div></div>
+        <button class="btn btn--sm" data-act="bld-open">Edit plan</button></div>
+      <div class="listrow"><div><div class="nm">Mode</div><div class="sub">Expert — custom days, fixed numbers, no beginner tips.</div></div>
+        <button class="btn btn--sm" data-act="q-retake">Change</button></div>
+      `:`
       <div class="listrow"><div><div class="nm">${esc(goalName)}</div><div class="sub">${esc(planSub)}</div></div>
         <button class="btn btn--sm" data-act="q-retake">${S.plan?'Change':'Take'}</button></div>
       <div class="listrow"><div><div class="nm">Schedule</div><div class="sub">${esc(schedText)}</div></div>
         <button class="btn btn--sm" data-act="sched-open">Edit</button></div>
       <div class="listrow"><div><div class="nm">Level ${L.n} · ${esc(bandFor(L.n).name)}</div><div class="sub">${L.n>=LEVEL_MAX?'Top level':fmtXp(L.xp)+' of '+L.need+' toward Level '+(L.n+1)}</div></div>
         <button class="btn btn--sm" data-act="level-info">Details</button></div>
+      `}
       <div class="listrow" style="border-bottom:0"><div><div class="nm">Share SURGE</div><div class="sub">Send the app to a friend — opens your phone's share sheet.</div></div>
         <button class="btn btn--sm btn--primary" data-act="share-app">Share</button></div>
     </div>
@@ -2655,10 +2930,10 @@ function viewYou(){
       <div class="swatches" role="group" aria-label="Accent color" style="padding-bottom:10px">
         ${ACCENTS.map(a=>`<button class="swatch" data-act="accent" data-a="${a.id}" aria-pressed="${(document.documentElement.dataset.accent||'ember')===a.id}" style="--sw:${dark?a.swD:a.swL}"><i></i><span>${a.name}</span></button>`).join('')}
       </div>
-      <div class="listrow"><div><div class="nm">Today header</div><div class="sub">Photo, note, countdown or streak.</div></div>
+      <div class="listrow"${isExpert?' style="border-bottom:0"':''}><div><div class="nm">Today header</div><div class="sub">Photo, note, countdown or streak.</div></div>
         <button class="btn btn--sm" data-act="top-open">Change</button></div>
-      <div class="listrow" style="border-bottom:0"><div><div class="nm">App tour</div><div class="sub">How each screen works.</div></div>
-        <button class="btn btn--sm" data-act="tour-start">Open</button></div>
+      ${isExpert?'':`<div class="listrow" style="border-bottom:0"><div><div class="nm">App tour</div><div class="sub">How each screen works.</div></div>
+        <button class="btn btn--sm" data-act="tour-start">Open</button></div>`}
     </div>
     <div class="panel sect">
       <details class="disc" id="equipDetails"${EQUIP_OPEN?' open':''}>
@@ -2745,6 +3020,7 @@ function closeSheet(){
   try{ window.scrollTo(0,sheetWinY||0); }catch(e){}
   if(sheetPrevFocus&&document.contains(sheetPrevFocus)){ try{sheetPrevFocus.focus({preventScroll:true});}catch(e){} }
   sheetPrevFocus=null;
+  if(typeof BUILDER!=='undefined'&&BUILDER){ try{ render(); }catch(e){} }
 }
 $('scrim').addEventListener('click',closeSheet);
 document.addEventListener('keydown',ev=>{
@@ -2768,7 +3044,7 @@ function openExercise(id){
     </div><button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="station-meta" style="margin:12px 0 14px">
       ${e.equipment&&e.equipment!=='None'?`<span class="tag">${esc(e.equipment)}</span>`:''}
-      <button class="tag" data-act="open-level" data-ex="${id}" data-base="${baseId}" style="cursor:pointer">${label.custom?esc((S.levels[baseId]&&S.levels[baseId].customPreset)||'Custom'):'Sets & reps'} ›</button>
+      ${S.mode==='expert'?'':`<button class="tag" data-act="open-level" data-ex="${id}" data-base="${baseId}" style="cursor:pointer">${label.custom?esc((S.levels[baseId]&&S.levels[baseId].customPreset)||'Custom'):'Sets & reps'} ›</button>`}
     </div>
     ${inPlan&&b&&b.note?`<p class="tiny muted" style="margin:0 0 12px">${esc(b.note)}</p>`:''}
     ${inPlan?tempoHTML(id,k):''}
@@ -3106,6 +3382,8 @@ let lastRenderRoute=null;
 function render(){
   const r=route();
   if(r!=='today') REORDER=false;
+  if(S) document.body.classList.toggle('expert',S.mode==='expert');
+  if(BUILDER) return renderBuilder(r);
   if(S&&S.sessions) Object.values(S.sessions).forEach(s=>{ if(s&&s.autoSwaps&&s.autoSwaps.length) applySwaps(s); });
   if(QS||!S.profile.onboarded){
     if(!QS) QS=newQuestionnaire(false);
@@ -3175,12 +3453,13 @@ document.addEventListener('click',ev=>{
     case 'q-pick': {
       if(!QS) break;
       const f=el.dataset.f, v=el.dataset.v;
-      if(f==='goal'){ QS.goal=v; render(); }
+      if(f==='mode'){ QS.mode=(v==='expert')?'expert':'auto'; render(); }
+      else if(f==='goal'){ QS.goal=v; render(); }
       else if(f==='minutes'){ QS.minutes=+v; render(); }
       else if(f==='days'){ QS.days=+v; render(); }
       break;
     }
-    case 'q-next': { if(!QS||!qCanNext(QS)) break; QS.step=Math.min(Q_TOTAL-1,QS.step+1); render(); break; }
+    case 'q-next': { if(!QS||!qCanNext(QS)) break; QS.step=Math.min(qSteps(QS).length-1,QS.step+1); render(); break; }
     case 'q-back': { if(!QS) break; QS.step=Math.max(0,QS.step-1); render(); break; }
     case 'q-units': { if(!QS) break; QS.units=el.dataset.u==='kg'?'kg':'lb'; render(); break; }
     case 'q-finish': finishQuestionnaire(); break;
@@ -3263,6 +3542,33 @@ document.addEventListener('click',ev=>{
       if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(u).then(done,fail); } else fail();
       break;
     }
+    case 'bld-wd': { if(!BUILDER) break; const wd=+el.dataset.wd; const i=BUILDER.weekdays.indexOf(wd); if(i>=0) BUILDER.weekdays.splice(i,1); else { BUILDER.weekdays.push(wd); BUILDER.weekdays.sort((a,b)=>a-b); if(!BUILDER.daysByWd[wd]) BUILDER.daysByWd[wd]={id:null,wd,title:'',blocks:[]}; } BUILDER.step=0; render(); break; }
+    case 'bld-next': { if(!BUILDER) break; const N=BUILDER.weekdays.length; if(BUILDER.step===0){ if(!N) break; bldEnsureDays(); BUILDER.step=1; render(); break; } const d=bldCurDay(); if(!d||!d.blocks.length) break; BUILDER.step=Math.min(N+1,BUILDER.step+1); render(); break; }
+    case 'bld-back': { if(!BUILDER) break; BUILDER.step=Math.max(0,BUILDER.step-1); render(); break; }
+    case 'bld-goto': { if(!BUILDER) break; BUILDER.step=clamp(+el.dataset.step||1,1,BUILDER.weekdays.length); render(); break; }
+    case 'bld-cancel': { if(!BUILDER) break; const editing=BUILDER.editing; BUILDER=null; closeSheet(); if(!editing&&!S.profile.onboarded){ QS=newQuestionnaire(false); QS.mode='expert'; QS.step=0; } document.body.classList.remove('inq'); render(); break; }
+    case 'bld-open-pick': openBldPickSheet(); break;
+    case 'bld-pick-done': closeSheet(); render(); break;
+    case 'bld-pick-toggle': {
+      if(!BUILDER) break;
+      const wd=bldCurWd(); const d=wd!=null?BUILDER.daysByWd[wd]:null; if(!d) break;
+      const exId=el.dataset.ex; if(!EX[exId]) break;
+      const idx=d.blocks.findIndex(b=>b.ex===exId);
+      if(idx>=0) d.blocks.splice(idx,1);
+      else { const rx=rxFor(exId,5); d.blocks.push({ex:exId,sets:rx.sets,reps:rx.reps,rest:rx.rest,note:''}); }
+      const on=d.blocks.some(b=>b.ex===exId);
+      el.classList.toggle('bld-added',on); el.setAttribute('aria-pressed',on?'true':'false');
+      const chev=el.querySelector('.chev'); if(chev) chev.textContent=on?'✓':'+';
+      const cnt=$('bldPickCount'); if(cnt) cnt.textContent=bldPickCountText();
+      buzz(6);
+      break;
+    }
+    case 'bld-up': { if(!BUILDER) break; const d=bldCurDay(); const i=+el.dataset.i; if(!d||i<=0||i>=d.blocks.length) break; const t=d.blocks[i-1]; d.blocks[i-1]=d.blocks[i]; d.blocks[i]=t; render(); break; }
+    case 'bld-down': { if(!BUILDER) break; const d=bldCurDay(); const i=+el.dataset.i; if(!d||i<0||i>=d.blocks.length-1) break; const t=d.blocks[i+1]; d.blocks[i+1]=d.blocks[i]; d.blocks[i]=t; render(); break; }
+    case 'bld-remove': { if(!BUILDER) break; const d=bldCurDay(); const i=+el.dataset.i; if(!d||!d.blocks[i]) break; d.blocks.splice(i,1); render(); break; }
+    case 'bld-units': { if(!BUILDER) break; BUILDER.units=el.dataset.u==='kg'?'kg':'lb'; render(); break; }
+    case 'bld-finish': finishBuilder(); break;
+    case 'bld-open': startBuilder({}); break;
     case 'add-movement': {
       const dayId=(S.sessions[k]&&S.sessions[k].dayId)||dayForDate(k);
       if(!dayId){ toast('Rest day — nothing to add.'); break; }
@@ -3414,6 +3720,14 @@ document.addEventListener('click',ev=>{
       let cur=ladder.indexOf(curB?curB.ex:variantFor(base,lv)); if(cur<0) cur=0;
       const next=clamp(cur+dir,0,ladder.length-1);
       if(next===cur){ toast(dir<0?'That is the easiest option here.':'That is the hardest option here.'); break; }
+      const dday=P[dayId];
+      if(dday&&dday.custom){
+        S.custRungs=S.custRungs||{};
+        const ckey=dayId+'|'+base;
+        if(ladder[next]===base) delete S.custRungs[ckey]; else S.custRungs[ckey]=next;
+        save(); render(); buzz(8);
+        break;
+      }
       const defEx=defaultVariantFor(dayId,base,lv);
       S.levels[base]=Object.assign({},S.levels[base]||{},{rung:next});
       if(ladder[next]===defEx || next===levelRungIndex(base,lv)) delete S.levels[base].rung;
@@ -3561,14 +3875,22 @@ document.addEventListener('click',ev=>{
       if(!s.endedAt){
         if(!s.effort) s.effort='ok';
         s.endedAt=Date.now();
-        const res=awardSession(s,s.effort);
-        s._res=res;
-        clearRest();
-        save(); render(); openSummary(key);
-        if(res.skipped) toast('Nothing logged, so no progress this time.');
-        else if(res.top) toast('Top level. The work stays.');
-        else if(res.leveled) toast('Level '+res.level+' reached.');
-        else toast('Saved.');
+        let res;
+        if(S.mode==='expert'){
+          res={skipped:!s.entries||!Object.values(s.entries).some(e=>e&&e.sets&&e.sets.some(x=>x.done)),level:levelOf(),leveled:false,top:false};
+          s._res=res;
+          clearRest(); save(); render(); openSummary(key);
+          toast('Saved.');
+        } else {
+          res=awardSession(s,s.effort);
+          s._res=res;
+          clearRest();
+          save(); render(); openSummary(key);
+          if(res.skipped) toast('Nothing logged, so no progress this time.');
+          else if(res.top) toast('Top level. The work stays.');
+          else if(res.leveled) toast('Level '+res.level+' reached.');
+          else toast('Saved.');
+        }
       } else { save(); render(); openSummary(key); }
       break;
     }
@@ -3635,6 +3957,26 @@ document.addEventListener('input',ev=>{
     const numeric=(el.getAttribute('inputmode')||'numeric')!=='text';
     d[el.dataset.f]=numeric?el.value.replace(/[^0-9.]/g,''):el.value.slice(0,40);
     save();
+  }
+  if(el.id==='bldDayTitle'&&BUILDER){
+    const wd=el.dataset.wd!=null?+el.dataset.wd:bldCurWd();
+    if(wd!=null&&BUILDER.daysByWd[wd]) BUILDER.daysByWd[wd].title=el.value.slice(0,28);
+  }
+  if(el.dataset&&el.dataset.bld&&BUILDER){
+    const wd=bldCurWd(); const d=wd!=null?BUILDER.daysByWd[wd]:null; const i=+el.dataset.i; const b=d&&d.blocks[i];
+    if(b){
+      const f=el.dataset.bld; let v=el.value;
+      if(f==='sets'||f==='rest'){ v=v.replace(/[^0-9]/g,'').slice(0,3); if(v!==el.value) el.value=v; b[f]=v===''?'':+v; }
+      else { v=v.slice(0,24); b[f]=v; }
+    }
+  }
+  if(el.id==='bldMovQ'){
+    const q=(el.value||'').trim().toLowerCase();
+    const rows=document.querySelectorAll('#bldPickList [data-bld-row]');
+    let shown=0;
+    rows.forEach(r=>{ const hit=!q||(r.dataset.search||'').indexOf(q)>=0; r.hidden=!hit; if(hit) shown++; });
+    const emp=$('bldPickEmpty'); if(emp) emp.hidden=shown>0;
+    const cnt=$('bldPickCount'); if(cnt) cnt.textContent=bldPickCountText()+(q?' · '+shown+' shown':'');
   }
   if(el.id==='addMovQ'){
     const q=(el.value||'').trim().toLowerCase();
@@ -3783,6 +4125,7 @@ async function hydrateStore(){
     /* Restore if the cloud copy is newer; otherwise the fuller local copy lets the folder catch up on the next save. */
     if(cloudSets>0&&(deviceSets===0||cloudAt>deviceAt+1000)){
       S=normalize(d);
+      try{ applyCustomProg(); }catch(e){}
       dirty=false;
       save();
     }else if(deviceSets>cloudSets||deviceAt>cloudAt){
@@ -4080,11 +4423,11 @@ function clearTourTimers(){
 let tourPending=null;
 function maybeStartTour(delay){
   if(tourPending){ clearTimeout(tourPending); tourPending=null; }
-  if(!S||!S.profile||S.profile.tourDone||!S.profile.onboarded||tourEl||QS) return;
+  if(!S||!S.profile||S.profile.tourDone||!S.profile.onboarded||tourEl||QS||S.mode==='expert') return;
   tourPending=setTimeout(()=>{
     tourPending=null;
     try{
-      if(!S||S.profile.tourDone||!S.profile.onboarded||tourEl||QS) return;
+      if(!S||S.profile.tourDone||!S.profile.onboarded||tourEl||QS||S.mode==='expert') return;
       if(document.getElementById('deskGate')) return;
       const sheetOpen=$('sheet')&&$('sheet').classList.contains('on');
       if(sheetOpen||document.documentElement.classList.contains('touring')){ maybeStartTour(500); return; }
@@ -4187,6 +4530,7 @@ document.addEventListener('toggle',ev=>{
 
 /* ---------------- boot ---------------- */
 load();
+try{ applyCustomProg(); }catch(e){}
 try{ setAccent(localStorage.getItem('surge.accent')||'ember'); }catch(e){ setAccent('ember'); }
 const m=document.querySelector('meta[name="theme-color"]');
 if(m) m.content=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||'#0A0A0C';
