@@ -63,6 +63,13 @@ check(not missing, f"muscle groups never trained: {missing}")
 # 6. learn content
 check(len(D['learn']) >= 10, "not enough education content")
 
+# 6b. exercise order: lateral raises sit before overhead pressing on push-type days so shoulder fatigue does not kill them
+for day in ('PUSH', 'U-A', 'U-B', 'U-5'):
+    ids = [b['ex'] for b in P[day]['blocks']]
+    check('db-lateral-raise' in ids and 'db-shoulder-press' in ids, f"{day} missing lateral raise or shoulder press")
+    check(ids.index('db-lateral-raise') < ids.index('db-shoulder-press'), f"{day}: lateral raise must come before shoulder press")
+
+
 # 7. stage ladders resolve and cover every programmed movement
 ladders = D.get('ladders', {})
 check(len(ladders) >= 34, f"only {len(ladders)} ladders")

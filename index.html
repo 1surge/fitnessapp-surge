@@ -714,6 +714,8 @@ body.inq #dock{display:none!important}
 .lvlbar i{display:block;height:100%;border-radius:3px;background:var(--signal)}
 .wtick[data-kind="rest"]{opacity:.4}
 
+.updlist{margin:8px 0 0 17px;padding:0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.updlist li{margin-top:4px;padding-left:2px}
 .srcrow{text-decoration:none;color:inherit;align-items:flex-start;gap:10px}
 .srcrow .nm{white-space:normal}
 .srcrow .sub{margin-top:3px}
@@ -773,7 +775,8 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 .moverow .move-main{flex:1 1 auto;min-width:0;border-bottom:0;padding:14px 0;min-height:56px;text-align:left;background:transparent}
 .move-ctl{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding-right:1px}
 .move-adj{display:inline-flex;gap:4px}
-.rungbtn{width:34px;height:36px;border:1px solid var(--line2);border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;flex:0 0 auto;padding:0}
+.rungbtn{width:34px;height:36px;border:1px solid var(--line2);border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:17px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;padding:0}
+.rungbtn svg{width:15px;height:15px;display:block;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .rungbtn:active{color:var(--signal);border-color:var(--signal)}
 .rungbtn[disabled]{opacity:.28;cursor:default}
 .moverow .moveset{margin-left:0;padding-left:0;min-width:52px;text-align:right}
@@ -781,6 +784,9 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 .effort-block{margin-top:16px}
 .effort-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .effort-btn{min-height:48px;border:1px solid var(--line2);background:var(--panel);border-radius:var(--rad-md);color:var(--chalk);font:inherit;font-size:12px;font-weight:800;letter-spacing:.03em;cursor:pointer}
+.holdbtn{position:relative;overflow:hidden;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center}
+.holdbtn .hd-fill{position:absolute;left:0;right:0;bottom:0;height:0;background:color-mix(in srgb,var(--chalk) 14%,transparent);pointer-events:none;transition:height .12s linear}
+.holdbtn.holding .hd-fill{height:100%;transition:height .75s linear}
 .effort-btn:active{transform:translateY(1px)}
 .effort-btn[aria-pressed="true"]{border-color:var(--signal);color:var(--signal);box-shadow:inset 0 0 0 1px var(--signal)}
 /* ---------- cards: rows sit on the card surface, no stray dark strips ---------- */
@@ -970,9 +976,12 @@ function isNoLoadEx(exId){
 }
 const isBlocked=id=>exNeeds(id).some(t=>S.equipment[t]===false);
 
+/* ---------------- version ---------------- */
+const APP_VERSION='26.2.3';
+const APP_VERSION_SHORT='2.3';
 /* ---------------- state ---------------- */
 function blank(){
-  return {v:5,mode:'auto',profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},orders:{},plan:null,added:{},prog:{days:{},order:[]},custRungs:{},level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''}};
+  return {v:6,mode:'auto',profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},orders:{},plan:null,added:{},prog:{days:{},order:[]},custRungs:{},level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''},meta:{lastSeenVersion:''}};
 }
 let S=null;
 /* storage choice: 'device' or 'folder'. Folder handle lives in memory + IndexedDB. */
@@ -1002,6 +1011,7 @@ function normalize(o){
   });
   Object.keys(o.sessions).forEach(k=>{ if(o.sessions[k]&&o.sessions[k].cancelled) delete o.sessions[k]; });
   o.top=Object.assign(b.top,o.top||{});
+  o.meta=Object.assign({lastSeenVersion:''},o.meta||{});
   if(o.top.type==='music') o.top.type='none';
   o.mode=(o.mode==='expert')?'expert':'auto';
   /* Expert custom programme: days built from scratch, each with explicit sets / reps / rest. */
@@ -1050,7 +1060,7 @@ function normalize(o){
   o.level.n=clamp(o.level.n|0,1,10); o.level.need=clamp(o.level.need==null?3:+o.level.need,2,6);
   /* old broad Machine toggle carried over: switch the split machine toggles off too */
   if(o.equipment&&o.equipment.machine===false){ MACHINE_KEYS.forEach(k=>{ if(o.equipment[k]===undefined) o.equipment[k]=false; }); }
-  if(!o.v||o.v<5) o.v=5;
+  if(!o.v||o.v<6) o.v=6;
   return o;
 }
 function load(){
@@ -1339,11 +1349,62 @@ function resolveVariantUnique(baseEx,lv,seen){
   for(const i of order){ const id=ladder[i]; if(!isBlocked(id)&&!seen.has(id)) return id; }
   return baseEx;
 }
+/* How many movements a session should hold for the time chosen in the questionnaire.
+   Estimates assume ~40s per set plus the exercise's rest; longer sessions get more moves so the
+   clock matches the time the athlete said they have. */
+function planTargetBlocks(dayId){
+  const d=P[dayId]; if(!d||!d.blocks) return 0;
+  if(d.custom) return d.blocks.length;
+  const mins=+(S&&S.plan&&S.plan.minutes)||0;
+  if(!mins) return 0;
+  return mins<=30?4:mins<=45?6:mins<=60?9:12;
+}
+function extraBlocksFor(dayId,need,used){
+  const d=P[dayId]; if(!d||d.custom||need<=0||(d.kind||'strength')!=='strength') return [];
+  const isWL=String(dayId).indexOf('WL-')===0;
+  const focus=isWL?null:(PICK_GROUPS[dayId]||null);
+  const lv=levelOf(), counts={};
+  [...used].forEach(id=>{ const e=EX[id]; ((e&&e.groups)||[]).forEach(g=>{ counts[g]=(counts[g]||0)+1; }); });
+  const cands=[];
+  (D.exercises||[]).forEach(e=>{
+    const id=e.id; if(used.has(id)||isBlocked(id)) return;
+    if(ladderListFor(id).length<2) return;
+    const rx=rxFor(id,lv);
+    if(isWL){ if(!(e.equip||[]).some(x=>['machine','cable','treadmill'].includes(x))) return; }
+    else if(rx.timed) return;
+    const groups=e.groups||[], mainGroup=groups[0]||'';
+    let score=0; groups.forEach(g=>{ score+=1/(1+(counts[g]||0)*1.6); });
+    if(rx.cls==='compound'||rx.cls==='heavy') score+=0.35;
+    if(rx.cls==='iso_small') score-=0.15;
+    if(isWL&&rx.timed) score+=0.35;
+    if(groups.length>1) score*=1+0.12*Math.min(3,groups.length-1);
+    if(focus&&!focus.includes(mainGroup)&&mainGroup!=='Core') score-=0.5;
+    cands.push({id,score});
+  });
+  cands.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+  const out=[];
+  for(const c of cands){
+    if(out.length>=need) break;
+    if(used.has(c.id)) continue;
+    out.push({ex:c.id}); used.add(c.id);
+    const e=EX[c.id]; ((e&&e.groups)||[]).forEach(g=>{ counts[g]=(counts[g]||0)+1; });
+  }
+  return out;
+}
 function blocksForDay(dayId){
   const day=P[dayId]; if(!day) return [];
   const out=[], seen=new Set();
   const isStrength=(day.kind||'strength')==='strength';
   const raws=[...day.blocks,...(((typeof S!=='undefined'&&S&&S.added&&S.added[dayId])||[]))];
+  day._extra=[];
+  if(!day.custom&&isStrength){
+    const target=planTargetBlocks(dayId);
+    if(target>raws.length){
+      const used=new Set(raws.map(x=>x.ex));
+      const extra=extraBlocksFor(dayId,target-raws.length,used);
+      day._extra=extra; raws.push(...extra);
+    }
+  }
   raws.forEach(raw=>{
     let r=resolveBlock(dayId,raw.ex);
     if(!r) return;
@@ -1531,12 +1592,9 @@ function scheduleOf(){
 }
 function trainingDaysPerWeek(){ const sc=scheduleOf(); return sc?(sc.filter(Boolean).length||5):5; }
 function planMaxBlocks(dayId){
-  const mins=+(S.plan&&S.plan.minutes)||0;
   const d=P[dayId]; if(!d||!d.blocks) return 0;
   if(d.custom) return d.blocks.length;
-  if(!mins) return 0;
-  const n=mins<=30?4:mins<=45?5:mins<=60?7:mins<=75?9:d.blocks.length;
-  return Math.min(n,d.blocks.length);
+  return planTargetBlocks(dayId);
 }
 function dayForDate(k){
   const sc=scheduleOf(); const dt=parseKey(k);
@@ -1559,7 +1617,8 @@ function blockFor(dayId,exId){
   const d=P[dayId]; if(!d) return null;
   const b=d.blocks.find(b=>b.ex===exId); if(b) return b;
   const a=(typeof S!=='undefined'&&S&&S.added&&S.added[dayId])||[];
-  return a.find(x=>x.ex===exId)||null;
+  const ad=a.find(x=>x.ex===exId); if(ad) return ad;
+  return (d._extra||[]).find(x=>x.ex===exId)||null;
 }
 function rawBlockFor(dayId,exId){
   const direct=blockFor(dayId,exId);
@@ -1743,6 +1802,10 @@ function doneCount(sess,exId){
 function currentIdx(sess){
   const d=P[sess.dayId]; if(!d) return -1;
   const resolved=sessionBlocks(sess);
+  if(sess.focusEx){
+    const fi=resolved.findIndex(b=>b.ex===sess.focusEx);
+    if(fi>=0) return fi;
+  }
   for(let i=0;i<resolved.length;i++){
     const b=resolved[i];
     const e=sess.entries[b.ex];
@@ -2277,6 +2340,7 @@ function finishQuestionnaire(){
   const tk=todayKey(), ts=S.sessions[tk]; if(ts&&!ts.startedAt) delete S.sessions[tk];
   S.profile.units=q.units||S.profile.units||'lb';
   S.profile.onboarded=true;
+  if(first){ S.meta=Object.assign({lastSeenVersion:''},S.meta||{}); S.meta.lastSeenVersion=APP_VERSION; }
   QS=null;
   document.body.classList.remove('inq');
   save(); render();
@@ -2345,8 +2409,8 @@ function builderHTML(){
       ${d.blocks.length?`<div class="bldlist">${d.blocks.map((b,i)=>{const e=EX[b.ex]||{name:b.ex};return `<div class="bldmove" data-ex="${esc(b.ex)}">
           <div class="bldtop"><div class="nm">${pad2(i+1)} · ${esc(e.name)}</div>
             <div class="bldctls">
-              <button type="button" class="rungbtn" data-act="bld-up" data-i="${i}" aria-label="Move up" ${i===0?'disabled':''}>↑</button>
-              <button type="button" class="rungbtn" data-act="bld-down" data-i="${i}" aria-label="Move down" ${i===d.blocks.length-1?'disabled':''}>↓</button>
+              <button type="button" class="rungbtn" data-act="bld-up" data-i="${i}" aria-label="Move up" ${i===0?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+              <button type="button" class="rungbtn" data-act="bld-down" data-i="${i}" aria-label="Move down" ${i===d.blocks.length-1?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
               <button type="button" class="rungbtn bld-remove" data-act="bld-remove" data-i="${i}" aria-label="Remove ${esc(e.name)}">×</button>
             </div></div>
           <div class="bldfields">
@@ -2424,6 +2488,7 @@ function finishBuilder(){
     const d=BUILDER.daysByWd[wd];
     if(!d||!d.blocks.length){ toast('Add at least one movement to '+WEEKDAY_LONG[wd]+'.'); BUILDER.step=BUILDER.weekdays.indexOf(wd)+1; render(); return; }
   }
+  const wasOnboarded=!!S.profile.onboarded;
   const stamp=Date.now().toString(36);
   const prog={days:Object.assign({},(S.prog&&S.prog.days)||{}),order:(S.prog&&S.prog.order?S.prog.order.slice():[])};
   const sched=['','','','','','',''];
@@ -2440,6 +2505,7 @@ function finishBuilder(){
   S.mode='expert';
   S.profile.units=BUILDER.units==='kg'?'kg':'lb';
   S.profile.tourDone=true; S.profile.onboarded=true;
+  if(!wasOnboarded){ S.meta=Object.assign({lastSeenVersion:''},S.meta||{}); S.meta.lastSeenVersion=APP_VERSION; }
   S.plan=Object.assign({},S.plan||{},{goal:(S.plan&&S.plan.goal)||'',minutes:0,days:BUILDER.weekdays.length,schedule:sched,setAt:Date.now(),schedV:3,custom:true});
   const tk=todayKey(), ts=S.sessions[tk]; if(ts&&!ts.startedAt) delete S.sessions[tk];
   const firstSave=!BUILDER.editing;
@@ -2585,8 +2651,8 @@ function readyHTML(k){
               <div style="min-width:0"><div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div></div>
             </button>
             ${REORDER
-              ? `<div class="move-ctl"><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="-1" aria-label="Move ${esc(e?e.name:'movement')} up" ${i===0?'disabled':''}>↑</button><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="1" aria-label="Move ${esc(e?e.name:'movement')} down" ${i===blocks.length-1?'disabled':''}>↓</button></div>`
-              : `<span class="move-adj" role="group" aria-label="Difficulty for ${esc(e?e.name:'movement')}"><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="-1" aria-label="Easier variation" ${(len<2||curIx<=0)?'disabled':''}>‹</button><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="1" aria-label="Harder variation" ${(len<2||curIx>=len-1)?'disabled':''}>›</button></span>`}
+              ? `<div class="move-ctl"><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="-1" aria-label="Move ${esc(e?e.name:'movement')} up" ${i===0?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="1" aria-label="Move ${esc(e?e.name:'movement')} down" ${i===blocks.length-1?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>`
+              : `<span class="move-adj" role="group" aria-label="Difficulty for ${esc(e?e.name:'movement')}"><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="-1" aria-label="Easier variation" ${(len<2||curIx<=0)?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="1" aria-label="Harder variation" ${(len<2||curIx>=len-1)?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></span>`}
             ${movesetHTML(b,d.kind!=='strength')}
           </div>
         </div>`;}).join('')}
@@ -2614,6 +2680,36 @@ function openTrainAnyway(){
     <div style="height:8px"></div>`);
 }
 
+function setShortText(s,exId){
+  if(!s) return '';
+  if(isBandEx(exId)) return `${esc(s.w||'—')} × ${esc(s.r)}`;
+  return parseFloat(s.w)>0?`${esc(s.w)} × ${esc(s.r)}`:`${esc(s.r)} reps`;
+}
+function sessionHistoryHTML(sess,k){
+  const resolved=sessionBlocks(sess);
+  const used=new Set(resolved.map(b=>b.ex));
+  const extraIds=Object.keys(sess.entries||{}).filter(id=>!used.has(id)&&sess.entries[id]&&sess.entries[id].sets&&sess.entries[id].sets.some(s=>s.done));
+  const ids=[...resolved.map(b=>b.ex),...extraIds];
+  const curI=currentIdx(sess);
+  const cur=(curI>=0&&resolved[curI])?resolved[curI].ex:null;
+  const rows=ids.map(id=>{
+    const e=EX[id]||ST[id]||{name:id};
+    const ent=sess.entries[id];
+    const sets=ent?ent.sets.filter(s=>s.done):[];
+    const skipped=ent&&ent.skipped;
+    const can=sets.length>0;
+    const summary=skipped?'Skipped':(sets.length?sets.map(x=>setShortText(x,id)).join(' · '):'Not started');
+    return `<button type="button" class="listrow" data-act="goto-station" data-ex="${esc(id)}" ${can?'':'disabled style="opacity:.55"'}>
+      <div style="min-width:0"><div class="nm">${cur===id?'▸ ':''}${esc(e.name)}</div><div class="sub">${summary}</div></div>
+      <span class="chev">${cur===id?'Now':(can?'›':'')}</span></button>`;
+  }).join('');
+  const cl=(sess.customLogs||[]).slice().reverse();
+  const customHTML=cl.length?`<div class="kicker" style="margin-top:14px">Custom entries</div>${cl.map(x=>`<div class="listrow" style="cursor:default;align-items:flex-start"><div style="min-width:0"><div class="nm">${esc(x.title)}</div>${x.desc?`<div class="sub" style="white-space:pre-wrap">${esc(x.desc)}</div>`:''}</div><span class="tiny muted" style="flex:0 0 auto">Not tracked</span></div>`).join('')}`:'';
+  return `<div class="panel sect">
+    <div class="head"><h2>Session history</h2><span class="tiny muted">${ids.filter(id=>sess.entries[id]&&sess.entries[id].sets&&sess.entries[id].sets.some(s=>s.done)).length} done</span></div>
+    ${rows}${customHTML}
+  </div>`;
+}
 function activeHTML(k,sess){
   const d=P[sess.dayId];
   const resolved=sessionBlocks(sess);
@@ -2644,8 +2740,11 @@ function activeHTML(k,sess){
           <button class="btn btn--ghost" data-act="summary" data-key="${k}">Review</button>
           <button class="btn btn--primary" data-act="finish" data-key="${k}">Finish</button>
         </div>
+        <button class="btn btn--ghost btn--block" style="margin-top:10px" data-act="add-custom-log" data-key="${k}">+ Custom movement</button>
+        <button class="btn btn--ghost btn--block holdbtn" style="margin-top:8px" data-hold="restart-session" data-key="${k}">Hold to start over<i class="hd-fill" aria-hidden="true"></i></button>
       </div>
-    </div>`;
+    </div>
+    ${sessionHistoryHTML(sess,k)}`;
   }
 
   const customName=(b.custom||b.customPreset)?(b.customPreset||'Custom'):'';
@@ -2664,6 +2763,7 @@ function activeHTML(k,sess){
     </div>
     ${tempoHTML(b.ex,k)}
     <div class="station-actions">
+      <button class="btn btn--sm btn--ghost" data-act="prev-ex" data-key="${k}" ${idx<=0?'disabled':''}>Prev</button>
       <button class="btn btn--sm btn--ghost" data-act="skip-ex" data-ex="${b.ex}">Skip</button>
       <button class="btn btn--sm btn--ghost" data-act="open-swap" data-ex="${b.ex}" data-base="${b.baseEx}">Swap</button>
       <button class="btn btn--sm btn--ghost" data-act="pause" data-key="${k}">${sess.pausedAt?'Resume':'Pause'}</button>
@@ -2672,10 +2772,13 @@ function activeHTML(k,sess){
     <div class="panel sect">
       <div class="head"><h2>Session</h2><span class="tiny muted">${tot.done}/${tot.total} sets · ${fmtDur(elapsed(sess))}</span></div>
       <div class="pbar"><i style="width:${tot.pct}%"></i></div>
-      <div style="display:flex;justify-content:flex-end;margin-top:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
+        <button class="tiny muted" data-act="add-custom-log" data-key="${k}" style="text-decoration:underline">+ Custom movement</button>
         <button class="tiny muted" data-act="cancel" data-key="${k}">Cancel session</button>
       </div>
+      <button class="btn btn--ghost btn--block holdbtn" style="margin-top:12px" data-hold="restart-session" data-key="${k}">Hold to start over<i class="hd-fill" aria-hidden="true"></i></button>
     </div>
+    ${sessionHistoryHTML(sess,k)}
   </div>`;
 }
 
@@ -2725,6 +2828,8 @@ function doneHTML(k,sess){
         <button class="btn" data-act="summary" data-key="${k}">Review</button>
         ${next?`<button class="btn btn--primary" data-act="preview-day" data-day="${next.slot}" data-key="${next.k}">Next: ${esc(WEEKDAY_NAMES[(parseKey(next.k).getDay()+6)%7])}</button>`:''}
       </div>
+      <button class="btn btn--block" style="margin-top:10px;height:50px" data-act="new-session" data-key="${k}">Log another session</button>
+      <button class="btn btn--ghost btn--block" style="margin-top:8px" data-act="add-custom-log" data-key="${k}">+ Custom movement</button>
     </div>
   </div>`;
 }
@@ -2878,6 +2983,80 @@ function viewProgress(){
 }
 
 /* ---------------- you / settings ---------------- */
+/* ---------------- update notes ---------------- */
+const UPDATES=[
+  {v:'26.2.3',title:'Custom setup, session history and safer backups',items:[
+    'Auto and Expert / Custom setup. Build every training day and movement yourself, or let the questionnaire build the plan.',
+    'Search the full library when adding or swapping a movement.',
+    'Session history while you train — tap a finished movement to go back to it, or use Prev.',
+    'Custom movements during or after a session: a title and a description, saved to that session only and never counted toward tracking.',
+    'Reps and weight wheels are now Reps → Weight. The logger dock arrow points down when open and up when collapsed.',
+    'Log another session after finishing one, or hold to start over during a session.',
+    'Backups now hold your full configuration and history, with an Undo restore option if you open the wrong one.',
+    'Exercise order updated so fresh shoulder work (lateral raises) comes before pressing fatigue; session length now fills the time chosen in the questionnaire.'
+  ]},
+  {v:'26.2.2',title:'Smarter plans',items:[
+    'Sets, reps and rest now come from each movement’s own class and the chosen goal, and change when you switch movements.',
+    'Weight-loss plans use cardio and big machines such as the treadmill, rower and leg press.',
+    'Add a movement from the full searchable library or let SURGE suggest one for the day.',
+    'Gym words glossary on the Learn tab, and clearer sets × reps labels.'
+  ]},
+  {v:'26.2.1',title:'Photos, logger and polish',items:[
+    'Real equipment photos in the equipment list.',
+    'Inline logger dock with snap wheels for weight, reps and time, plus pause and resume.',
+    'Bodyweight movements log reps only; swiping removes a movement from today.'
+  ]},
+  {v:'26.2.0',title:'A new SURGE',items:[
+    'Fresh four-tab layout: Today, Library, Progress and You.',
+    'Adaptive Level, flexible weekly schedule, equipment switches and a guided tour.',
+    'Stretches, Learn articles and a searchable lift library.'
+  ]},
+  {v:'26.1.0',title:'First release',items:[
+    'A weekly plan built from a short questionnaire.',
+    '124 lifts with guides, cues and demo videos, logged on this device.'
+  ]}
+];
+function versionCmp(a,b){
+  const A=String(a||'0').split('.').map(x=>+x||0), B=String(b||'0').split('.').map(x=>+x||0);
+  for(let i=0;i<Math.max(A.length,B.length);i++){ const d=(A[i]||0)-(B[i]||0); if(d) return d; }
+  return 0;
+}
+function versionShort(v){ const p=String(v||'').split('.'); return p.length>=3?(+p[1])+'.'+(+p[2]):String(v||''); }
+function openWhatsNew(mark,showAll){
+  const seen=(S&&S.meta&&S.meta.lastSeenVersion)||'';
+  const fresh=UPDATES.filter(u=>!seen||versionCmp(u.v,seen)>0);
+  const shown=showAll?UPDATES:(fresh.length?fresh:UPDATES.slice(0,1));
+  if(mark&&S){
+    S.meta=Object.assign({lastSeenVersion:''},S.meta||{});
+    S.meta.lastSeenVersion=APP_VERSION;
+    save();
+  }
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Updates · v${esc(APP_VERSION)}</div>
+      <h2 class="disp" style="font-size:34px;margin-top:4px">What's new</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:10px">${showAll?'Release notes for every SURGE update.':(seen&&fresh.length?`Changes since you last checked in (${esc(seen)}).`:'Everything new in SURGE since your last visit.')}</p>
+    ${shown.map(u=>`<div class="panel" style="margin-top:12px;padding:14px 14px 12px">
+      <div class="between"><div class="kicker">Version ${esc(u.v)} · ${esc(versionShort(u.v))}</div>${u.v===APP_VERSION?'<span class="tag tag--sig">Current</span>':''}</div>
+      <div class="small" style="font-weight:800;margin-top:7px">${esc(u.title)}</div>
+      <ul class="updlist">${u.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+    </div>`).join('')}
+    <button class="btn btn--primary btn--block" style="margin-top:16px;height:50px" data-act="close-sheet">Done</button>
+    <div style="height:10px"></div>`);
+}
+let updPending=null;
+function maybeShowUpdates(delay){
+  if(updPending){ clearTimeout(updPending); updPending=null; }
+  if(!S||!S.profile||!S.profile.onboarded||QS||BUILDER) return;
+  if(S.meta&&S.meta.lastSeenVersion===APP_VERSION) return;
+  updPending=setTimeout(()=>{
+    updPending=null;
+    if(!S||!S.profile||!S.profile.onboarded||QS||BUILDER) return;
+    if(tourEl||document.documentElement.classList.contains('touring')||document.getElementById('deskGate')){ maybeShowUpdates(600); return; }
+    if($('sheet')&&$('sheet').classList.contains('on')){ maybeShowUpdates(500); return; }
+    if(S.meta&&S.meta.lastSeenVersion===APP_VERSION) return;
+    openWhatsNew(true);
+  }, delay==null?900:delay);
+}
 function viewYou(){
   const dark=document.documentElement.dataset.theme!=='light';
   const offN=EQUIP_LIST.filter(([k])=>S.equipment[k]===false).length;
@@ -2902,7 +3081,7 @@ function viewYou(){
     <div class="panel sect">
       <div class="head"><h2>Plan</h2><button class="tiny muted" data-act="q-retake" style="text-decoration:underline">Retake</button></div>
       ${isExpert?`
-      <div class="listrow"><div><div class="nm">Custom plan</div><div class="sub">${expDays} ${expDays===1?'day':'days'} a week · ${expMoves} movements</div></div>
+      <div class="listrow"><div><div class="nm">Custom plan</div><div class="sub">${expDays} ${expDays===1?'day':'days'} a week · ${expMoves} ${expMoves===1?'movement':'movements'}</div></div>
         <button class="btn btn--sm" data-act="bld-open">Edit plan</button></div>
       <div class="listrow"><div><div class="nm">Mode</div><div class="sub">Expert — custom days, fixed numbers, no beginner tips.</div></div>
         <button class="btn btn--sm" data-act="q-retake">Change</button></div>
@@ -2914,8 +3093,10 @@ function viewYou(){
       <div class="listrow"><div><div class="nm">Level ${L.n} · ${esc(bandFor(L.n).name)}</div><div class="sub">${L.n>=LEVEL_MAX?'Top level':fmtXp(L.xp)+' of '+L.need+' toward Level '+(L.n+1)}</div></div>
         <button class="btn btn--sm" data-act="level-info">Details</button></div>
       `}
-      <div class="listrow" style="border-bottom:0"><div><div class="nm">Share SURGE</div><div class="sub">Send the app to a friend — opens your phone's share sheet.</div></div>
+      <div class="listrow"><div><div class="nm">Share SURGE</div><div class="sub">Send the app to a friend — opens your phone's share sheet.</div></div>
         <button class="btn btn--sm btn--primary" data-act="share-app">Share</button></div>
+      <div class="listrow" style="border-bottom:0"><div><div class="nm">What's new</div><div class="sub">Version ${esc(APP_VERSION)} · ${esc(APP_VERSION_SHORT)}</div></div>
+        <button class="btn btn--sm" data-act="whats-new">Updates</button></div>
     </div>
     <div class="panel sect">
       <div class="head"><h2>Preferences</h2></div>
@@ -2962,21 +3143,24 @@ function viewYou(){
               : `<button class="btn btn--sm" data-act="export">Save</button>`}</div>
           ${store.mode==='folder'&&store.handle?`<div class="listrow"><div><div class="nm">Sync now</div></div>
             <button class="btn btn--sm" data-act="store-write">Sync</button></div>`:''}
-          <div class="listrow"><div><div class="nm">Send a copy</div></div>
+          <div class="listrow"><div><div class="nm">Send a copy</div><div class="sub">Full configuration and history in one file.</div></div>
             <button class="btn btn--sm" data-act="mail-backup">Send</button></div>
-          <div class="listrow"><div><div class="nm">Open a saved log</div></div>
+          <div class="listrow"><div><div class="nm">Open a backup</div><div class="sub">Restores plan, settings and history.</div></div>
             <label class="btn btn--sm" style="cursor:pointer">Open<input type="file" accept=".json,application/json" id="importFile" hidden></label></div>
+          ${(()=>{const u=getUndoSnapshot();return u?`<div class="listrow"><div><div class="nm">Undo last restore</div><div class="sub">${esc(new Date(u.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} · put the previous configuration back</div></div>
+            <button class="btn btn--sm" data-act="undo-restore">Undo</button></div>`:'';})()}
           ${store.mode==='folder'?`<div class="listrow"><div><div class="nm">Disconnect folder</div></div>
             <button class="btn btn--sm btn--ghost" data-act="store-forget">Disconnect</button></div>`:''}
           <div class="listrow"><div><div class="nm">Protect from cleanup</div><div class="sub">${storagePersisted()?'On':'Not confirmed yet'}</div></div>
             <button class="btn btn--sm btn--ghost" data-act="store-protect">Protect</button></div>
           <div class="listrow" style="border-bottom:0"><div><div class="nm" style="color:var(--signal)">Reset everything</div></div>
             <button class="btn btn--sm btn--ghost" data-act="reset">Reset</button></div>
-          <p class="tiny muted" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">${store.mode==='folder'?'Saved '+friendlyStoreName()+' after every change. Clearing site data? Reopen SURGE and pick the same folder to restore it.':'The log lives in this browser. Clearing site data wipes it — pick a folder above to keep a copy.'}</p>
+          <p class="tiny muted" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">${store.mode==='folder'?'Your configuration and history are saved '+friendlyStoreName()+' after every change. Clearing site data? Reopen SURGE and pick the same folder to restore it.':'Your configuration and history live in this browser. Clearing site data wipes them — pick a folder above to keep a copy.'}</p>
         </div>
       </details>
     </div>
-    <div class="sect" style="padding-top:2px"><div class="note">SURGE is a log, not coaching. Stop if anything hurts.</div></div>
+    <div class="sect" style="padding-top:2px"><div class="note">SURGE is a log, not coaching. Stop if anything hurts.</div>
+      <div class="tiny muted" style="margin-top:10px;letter-spacing:.04em">SURGE v${esc(APP_VERSION)} · ${esc(APP_VERSION_SHORT)}</div></div>
   </div>`;
 }
 
@@ -3076,18 +3260,34 @@ function openExercise(id){
     <div style="height:8px"></div>
   `);
 }
-function openSwap(fromId){
-  const alts=(D.alternates&&D.alternates[fromId])||[];
-  const src=EX[fromId]||ST[fromId];
-  const same=(D.exercises||[]).filter(e=>e.id!==fromId&&src&&(e.primary||[]).some(m=>(src.primary||[]).includes(m))&&!isBlocked(e.id)).slice(0,8);
-  const list=[...new Set([...alts.filter(id=>EX[id]),...same.map(e=>e.id)])].filter(id=>EX[id]);
-  openSheet(`<div class="sheet-hd"><h2 class="disp" style="font-size:34px">Swap it</h2>
+function openSwap(fromId,baseId){
+  const src=EX[fromId]||ST[fromId]||{};
+  const prim=new Set(src.primary||[]);
+  const lifts=(D.exercises||[]).filter(e=>!isBlocked(e.id)).slice().sort((a,b)=>{
+    const as=(a.primary||[]).some(m=>prim.has(m))?0:1, bs=(b.primary||[]).some(m=>prim.has(m))?0:1;
+    return as-bs||a.name.localeCompare(b.name);
+  });
+  const rows=lifts.map(e=>{
+    const cur=e.id===fromId;
+    const eq=e.equipment&&e.equipment!=='None'?e.equipment:'Bodyweight';
+    const sub=[(e.primary||[]).slice(0,2).join(' · '),eq,cur?'current movement':''].filter(Boolean).join(' · ');
+    const searchable=[e.name,(e.groups||[]).join(' '),(e.primary||[]).join(' '),(e.equipment||''),cur?'current movement':''].join(' ').toLowerCase();
+    return `<button type="button" class="listrow" data-act="do-swap" data-from="${esc(fromId)}" data-to="${esc(e.id)}" data-search="${esc(searchable)}" ${cur?'disabled style="opacity:.42"':''}>
+      <div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${esc(sub)}</div></div>
+      <span class="chev">${cur?'✓':'›'}</span></button>`;
+  }).join('');
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">${esc(src.name||'Movement')}</div>
+      <h2 class="disp" style="font-size:34px;margin-top:4px">Swap movement</h2></div>
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <p class="small muted" style="margin:10px 0 14px">Same muscles, different gear. Logged sets stay put.</p>
-    ${list.map(id=>{const e=EX[id];return `<button class="listrow" data-act="do-swap" data-from="${fromId}" data-to="${id}">
-      <div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${esc((e.primary||[]).slice(0,2).join(' · '))} ${esc(e.equipment||'')} · same level</div></div>
-      <span class="chev">›</span></button>`}).join('')||`<div class="empty">No obvious swap for this one.</div>`}
-  `);
+    <p class="small muted" style="margin:10px 0 12px">Pick any movement from the library. Logged sets stay with the slot.</p>
+    <div class="search" style="margin-top:12px">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex:0 0 auto"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="swapMovQ" type="search" aria-label="Search lifts to swap to" placeholder="Search lifts by name or muscle" autocomplete="off">
+    </div>
+    <div class="between" style="margin-top:10px"><span class="tiny muted" id="swapMovCount">${lifts.length} lifts</span><span class="tiny muted">Tap one to swap</span></div>
+    <div id="swapMovList" style="margin-top:4px">${rows}</div>
+    <div class="empty" id="swapMovEmpty" hidden>No lifts match that search.</div>
+    <div style="height:10px"></div>`);
 }
 function openSummary(k){
   const s=S.sessions[k]; if(!s) return;
@@ -3115,8 +3315,25 @@ function openSummary(k){
       <div class="kpi"><div class="v">${fmtDur(elapsed(s))}</div><div class="k">Time</div></div>
     </div>
     <div style="margin-top:18px">${rows||'<div class="empty">No sets logged.</div>'}</div>
+    ${((s.customLogs||[]).length)?`<div class="kicker" style="margin-top:20px">Custom entries</div>
+    <div class="panel" style="margin-top:8px;padding:4px 14px">${s.customLogs.slice().reverse().map(x=>`<div class="listrow" style="cursor:default;align-items:flex-start"><div style="min-width:0"><div class="nm">${esc(x.title)}</div>${x.desc?`<div class="sub" style="white-space:pre-wrap">${esc(x.desc)}</div>`:''}</div><span class="tiny muted" style="flex:0 0 auto">Not tracked</span></div>`).join('')}</div>
+    <p class="tiny muted" style="margin-top:6px">Saved with this session only — not counted in sets, progress or Level.</p>`:''}
     <button class="btn btn--ghost btn--block" style="margin-top:20px;color:var(--signal)" data-act="del-session" data-key="${k}">Delete this session</button>
     <div style="height:10px"></div>`);
+}
+function openCustomLogSheet(key){
+  const k=key||todayKey();
+  const s=S.sessions[k];
+  if(!s){ toast('Start or finish a session first.'); return; }
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Session only</div>
+      <h2 class="disp" style="font-size:32px;margin-top:4px">Custom movement</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="custom-note" style="margin-top:14px">This is a one-off entry for this session. It does not count toward sets, progress, best lifts or Level — it only stays in this session's log.</div>
+    <label class="bldtitle"><span>Title</span><input id="clTitle" type="text" maxlength="48" placeholder="e.g. Sled push outside" autocomplete="off"></label>
+    <label class="bldtitle"><span>Description</span><textarea id="clDesc" rows="4" maxlength="400" placeholder="Sets, time, distance, how it felt…" style="width:100%;margin-top:6px;padding:12px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--floor);color:var(--chalk);font:inherit;font-size:15px;line-height:1.45;resize:vertical"></textarea></label>
+    <button class="btn btn--primary btn--block" style="margin-top:16px;height:50px" data-act="custom-log-save" data-key="${esc(k)}">Add to session</button>
+    <div style="height:10px"></div>`);
+  setTimeout(()=>{ const i=$('clTitle'); if(i){ try{ i.focus(); }catch(e){} } },260);
 }
 function openLearn(i){
   const s=(D.learn||[])[i]; if(!s) return;
@@ -3260,12 +3477,12 @@ function syncDock(){
           <div class="dock-k"><em>Log:</em> ${esc(exn2)}</div>
           <div class="dock-sub" data-role="subset"></div>
         </div>
-        <button class="dock-fold" data-act="dock-fold" aria-expanded="true" aria-label="Collapse logger"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button>
+        <button class="dock-fold" data-act="dock-fold" aria-expanded="true" aria-label="Collapse logger"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       </div>`;
     dock.innerHTML=cond
       ? `${hd}<div class="dock-wheels"><div class="dwheel dnote"><div class="lab">Note</div><input id="inW" class="dnote-in" type="text" inputmode="text" value="" data-act="type" data-f="w" aria-label="Optional note, for example distance" placeholder="—"></div>${dockWheelHTML('r')}</div><button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`
       : (noLoad||band===true&&false) ? `${hd}<div class="dock-wheels solo">${dockWheelHTML('r')}</div><button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`
-      : `${hd}<div class="dock-wheels">${dockWheelHTML('w')}${dockWheelHTML('r')}</div><button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`;
+      : `${hd}<div class="dock-wheels">${dockWheelHTML('r')}${dockWheelHTML('w')}</div><button class="logbtn" data-act="log-set" data-ex="${b.ex}">Log set</button>`;
   }
   const iw=$('inW');
   if(cond&&iw&&document.activeElement!==iw) iw.value=(draftFor(sess,b.ex).w||'');
@@ -3519,7 +3736,8 @@ document.addEventListener('click',ev=>{
       break;
     }
     case 'train-anyway': { openTrainAnyway(); break; }
-    case 'tour-start': { closeSheet(); startTour(); break; }
+    case 'tour-start': { closeSheet(); startTour(true); break; }
+    case 'whats-new': { openWhatsNew(false,true); break; }
     case 'start-pick': {
       const dayId=el.dataset.day;
       const s=getSession(k,true,dayId); if(!s) break;
@@ -3670,7 +3888,7 @@ document.addEventListener('click',ev=>{
     }
     case 'open-ex': openExercise(el.dataset.ex); break;
     case 'open-learn': openLearn(+el.dataset.i); break;
-    case 'open-swap': openSwap(el.dataset.base||el.dataset.ex); break;
+    case 'open-swap': openSwap(el.dataset.ex, el.dataset.base); break;
     case 'summary': openSummary(el.dataset.key||k); break;
     case 'play-vid': {
       const box=el.closest('.thumb-vid'), id=el.dataset.vid;
@@ -3780,12 +3998,14 @@ document.addEventListener('click',ev=>{
       if(cond0){
         if(!(r>0)){ toast('Add the time you did.'); break; }
         const ent=ensureSets(sess,sess.dayId,exId);
+        if(ent.skipped) delete ent.skipped;
         const i=ent.sets.findIndex(s=>!s.done); if(i<0) break;
         ent.sets[i]={w:w,r:String(Math.round(r)),done:true};
         delete sess._draft[exId];
         startRest(b.rest||S.settings.rest);
         save();
         const still=ent.sets.some(s=>!s.done);
+        if(sess.focusEx&&!still) delete sess.focusEx;
         render();
         buzz(20);
         toast(w?`Set ${i+1} · ${w}`:`Set ${i+1} done`);
@@ -3796,12 +4016,14 @@ document.addEventListener('click',ev=>{
       const band=isBandEx(exId), noLoad=isNoLoadEx(exId);
       if(band&&!BAND_COLORS.includes(d.w)) d.w=BAND_COLORS[0];
       const ent=ensureSets(sess,sess.dayId,exId);
+      if(ent.skipped) delete ent.skipped;
       const i=ent.sets.findIndex(s=>!s.done); if(i<0) break;
       ent.sets[i]={w:noLoad?'':(band?d.w:(wnum>0?String(wnum):'')),r:String(Math.round(r)),done:true};
       delete sess._draft[exId];
       startRest(b.rest||S.settings.rest);
       save();
       const still=ent.sets.some(s=>!s.done);
+        if(sess.focusEx&&!still) delete sess.focusEx;
       render();
       buzz(20);
       toast(band?`Set ${i+1} · ${d.w} × ${Math.round(r)}`:(wnum>0?`Set ${i+1} · ${wnum} ${S.profile.units} × ${Math.round(r)}`:`Set ${i+1} · ${Math.round(r)} reps`));
@@ -3830,6 +4052,7 @@ document.addEventListener('click',ev=>{
       if(!sess) break;
       const ent=entryFor(sess,el.dataset.ex);
       ent.skipped=true; delete sess._draft[el.dataset.ex];
+      if(sess.focusEx===el.dataset.ex) delete sess.focusEx;
       save(); render(); buzz(10); toast('Skipped. Still in the week.');
       break;
     }
@@ -3847,6 +4070,7 @@ document.addEventListener('click',ev=>{
         sess.entries[to]=saved;
       }
       if(S.levels[baseEx]&&baseEx!==to){ S.levels[to]=S.levels[baseEx]; delete S.levels[baseEx]; }
+      if(sess.focusEx===from||sess.focusEx===baseEx) sess.focusEx=to;
       sess.autoSwaps=sess.autoSwaps||[]; sess.autoSwaps.push({from:baseEx,to});
       closeSheet(); save(); render(); toast('Swapped to '+(EX[to]||ST[to]).name+'.');
       break;
@@ -3860,6 +4084,49 @@ document.addEventListener('click',ev=>{
     case 'cancel': {
       if(!sess||sess.endedAt) break;
       openCancelSheet(k);
+      break;
+    }
+    case 'prev-ex': {
+      if(!sess||sess.endedAt) break;
+      const resolved=sessionBlocks(sess), cur=currentIdx(sess);
+      if(cur<=0){ toast('That is the first movement.'); break; }
+      const prev=resolved[cur-1];
+      if(prev){ sess.focusEx=prev.ex; save(); render(); }
+      break;
+    }
+    case 'goto-station': {
+      if(!sess||sess.endedAt) break;
+      const exId=el.dataset.ex; if(!exId) break;
+      const has=sessionBlocks(sess).some(b=>b.ex===exId);
+      if(!has&&!(sess.entries[exId]&&sess.entries[exId].sets.some(s=>s.done))) break;
+      sess.focusEx=exId; save(); render();
+      try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){}
+      break;
+    }
+    case 'add-custom-log': { openCustomLogSheet(el.dataset.key||k); break; }
+    case 'custom-log-save': {
+      const key=el.dataset.key||k, s=S.sessions[key]; if(!s) break;
+      const title=($('clTitle')&&$('clTitle').value||'').trim();
+      const desc=($('clDesc')&&$('clDesc').value||'').trim();
+      if(!title){ toast('Give it a title first.'); break; }
+      s.customLogs=Array.isArray(s.customLogs)?s.customLogs:[];
+      s.customLogs.push({id:'c'+Date.now().toString(36),title:title.slice(0,48),desc:desc.slice(0,400),at:Date.now()});
+      save(); closeSheet(); render(); toast('Added to this session.');
+      break;
+    }
+    case 'new-session': {
+      const key=el.dataset.key||k, cur=S.sessions[key];
+      if(!cur||!cur.endedAt) break;
+      const dayId=cur.dayId;
+      let n=2; while(S.sessions[key+'-S'+n]) n++;
+      S.sessions[key+'-S'+n]=cur;
+      delete S.sessions[key];
+      const ns=getSession(key,true,dayId);
+      if(!ns){ toast('Could not start a new session.'); break; }
+      ns.dayId=dayId; ns.startedAt=Date.now(); ns.endedAt=null; ns.pausedMs=0; ns.pausedAt=null; ns.focusEx=null;
+      ns.maxBlocks=planMaxBlocks(dayId);
+      autoSubstitute(ns);
+      clearRest(); save(); render(); toast('New session started.');
       break;
     }
     case 'cancel-confirm': {
@@ -3916,7 +4183,7 @@ document.addEventListener('click',ev=>{
       break;
     }
     case 'export': {
-      const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+      const blob=new Blob([JSON.stringify(backupEnvelope(),null,2)],{type:'application/json'});
       const a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
       a.download=`surge-backup-${todayKey()}.json`;
@@ -3925,7 +4192,7 @@ document.addEventListener('click',ev=>{
     }
     case 'mail-backup': {
       try{
-        const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+        const blob=new Blob([JSON.stringify(backupEnvelope(),null,2)],{type:'application/json'});
         const f=new File([blob],`surge-backup-${todayKey()}.json`,{type:'application/json'});
         if(navigator.canShare&&navigator.canShare({files:[f]})){
           navigator.share({files:[f],title:'SURGE log'}).catch(()=>{});
@@ -3937,6 +4204,23 @@ document.addEventListener('click',ev=>{
           toast('File saved. Send it anywhere.');
         }
       }catch(e){ toast('Could not make the file.'); }
+      break;
+    }
+    case 'import-confirm': {
+      const p=PENDING_BACKUP; PENDING_BACKUP=null;
+      if(!p) break;
+      applyRestoredState(p.state,'backup');
+      closeSheet(); render(); toast('Backup restored.');
+      openRestoreDoneSheet(p,'Backup file');
+      break;
+    }
+    case 'undo-restore': {
+      const u=getUndoSnapshot();
+      if(!u||!u.data){ toast('Nothing to undo.'); break; }
+      S=normalize(u.data);
+      try{ applyCustomProg(); }catch(e){}
+      clearUndoSnapshot();
+      save(); closeSheet(); render(); toast('Previous setup restored.');
       break;
     }
     case 'reset': { openResetSheet(); break; }
@@ -3986,6 +4270,14 @@ document.addEventListener('input',ev=>{
     const emp=$('addMovEmpty'); if(emp) emp.hidden=shown>0;
     const cnt=$('addMovCount'); if(cnt) cnt.textContent=q?(shown+' of '+rows.length+' lifts'):(rows.length+' lifts');
   }
+  if(el.id==='swapMovQ'){
+    const q=(el.value||'').trim().toLowerCase();
+    const rows=document.querySelectorAll('#swapMovList [data-act="do-swap"]');
+    let shown=0;
+    rows.forEach(r=>{ const hit=!q||(r.dataset.search||'').indexOf(q)>=0; r.hidden=!hit; if(hit) shown++; });
+    const emp=$('swapMovEmpty'); if(emp) emp.hidden=shown>0;
+    const cnt=$('swapMovCount'); if(cnt) cnt.textContent=q?(shown+' of '+rows.length+' lifts'):(rows.length+' lifts');
+  }
   if(el.id==='libQ'){ LIB.q=el.value; paintLib(); }
   if(S&&S.top){
     if(el.id==='topText'){ S.top.text=el.value; save(); }
@@ -3993,18 +4285,72 @@ document.addEventListener('input',ev=>{
   }
 });
 
+/* ---------------- backups: full configuration + history, with one-step undo ---------------- */
+let PENDING_BACKUP=null;
+const UNDO_KEY=KEY+'.undo';
+function backupEnvelope(){
+  return {kind:'surge.backup', app:'SURGE', version:APP_VERSION, exportedAt:new Date().toISOString(), data:S};
+}
+function parseBackupPayload(d){
+  if(d&&d.kind==='surge.backup'&&d.data&&d.data.sessions) return {state:d.data, version:d.version||'', exportedAt:d.exportedAt||''};
+  if(d&&d.sessions) return {state:d, version:'', exportedAt:''};
+  return null;
+}
+function backupCounts(state){
+  let sets=0, sessions=0;
+  try{ Object.values(state.sessions||{}).forEach(s=>{ if(!s||!s.entries) return; if(s.endedAt) sessions++; Object.values(s.entries).forEach(e=>(e.sets||[]).forEach(x=>{ if(x.done) sets++; })); }); }catch(e){}
+  return {sets,sessions};
+}
+function backupLine(p,fileName){
+  const st=p.state||{}, c=backupCounts(st);
+  const when=p.exportedAt?new Date(p.exportedAt):null;
+  const whenTxt=when&&!isNaN(when)?when.toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'date unknown';
+  return [fileName||'Backup file', (p.version?'v'+p.version:'older version'), whenTxt, `${c.sessions} finished session${c.sessions===1?'':'s'}`, `${c.sets} set${c.sets===1?'':'s'}`, (st.mode==='expert'?'Expert plan':'plan + settings')].join(' · ');
+}
+function snapshotBeforeRestore(reason){
+  try{ localStorage.setItem(UNDO_KEY, JSON.stringify({at:Date.now(), reason:reason||'restore', data:S})); }catch(e){}
+}
+function getUndoSnapshot(){
+  try{ const raw=localStorage.getItem(UNDO_KEY); if(!raw) return null; const u=JSON.parse(raw); return (u&&u.data)?u:null; }catch(e){ return null; }
+}
+function clearUndoSnapshot(){ try{ localStorage.removeItem(UNDO_KEY); }catch(e){} }
+function applyRestoredState(state,reason){
+  snapshotBeforeRestore(reason);
+  S=normalize(state);
+  try{ applyCustomProg(); }catch(e){}
+  save();
+  return S;
+}
+function openImportConfirm(payload,fileName){
+  PENDING_BACKUP=payload;
+  openSheet(confirmSheetHTML({kicker:'Backup file',title:'Restore this backup?',text:backupLine(payload,fileName)+'. This replaces your current plan, settings and history. Your current setup is kept as a one-tap undo.',confirm:'Restore backup',act:'import-confirm',keep:'Keep current'}));
+}
+function openRestoreDoneSheet(payload,fileName){
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Restored</div>
+      <h2 class="disp" style="font-size:32px;margin-top:4px">Backup loaded</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:12px">${esc(backupLine(payload,fileName))}.</p>
+    <p class="small" style="margin-top:10px">If that was not the backup you meant, undo it — the setup you had a moment ago comes straight back.</p>
+    <div class="grid2" style="margin-top:16px">
+      <button class="btn" data-act="close-sheet">Done</button>
+      <button class="btn btn--ghost" style="color:var(--signal)" data-act="undo-restore">Undo restore</button>
+    </div>
+    <div style="height:10px"></div>`);
+}
 document.addEventListener('change',ev=>{
   const el=ev.target;
   if(el.id==='importFile'&&el.files&&el.files[0]){
+    const file=el.files[0];
     const fr=new FileReader();
     fr.onload=()=>{
       try{
-        const d=JSON.parse(fr.result);
-        if(!d.sessions) throw new Error('not a SURGE backup');
-        S=normalize(d); save(); render(); toast('Log restored.');
-      }catch(e){ toast('That file is not a SURGE log.'); }
+        const p=parseBackupPayload(JSON.parse(fr.result));
+        if(!p) throw new Error('not a SURGE backup');
+        openImportConfirm(p,file.name);
+      }catch(e){ toast('That file is not a SURGE backup.'); }
+      try{ el.value=''; }catch(e){}
     };
-    fr.readAsText(el.files[0]);
+    fr.readAsText(file);
   }
   if(el.id==='topDate'&&S&&S.top){ S.top.date=el.value; save(); render(); }
   if(el.id==='topPhoto'&&el.files&&el.files[0]){ readTopPhoto(el.files[0]); }
@@ -4057,7 +4403,9 @@ async function pickFolder(){
     const cloudAt=cloudLog&&typeof cloudLog.savedAt==='number'?cloudLog.savedAt:0;
     const deviceSaved=localStorage.getItem(KEY);
     if(cloudLog&&cloudLog.sessions&&(localSets===0&&cloudSets>0||cloudAt>(S&&S.savedAt||0)+1000)){
+      snapshotBeforeRestore('folder');
       S=normalize(cloudLog);
+      try{ applyCustomProg(); }catch(e){}
       save();
     }else{
       save();
@@ -4124,10 +4472,12 @@ async function hydrateStore(){
     const deviceAt=S&&typeof S.savedAt==='number'?S.savedAt:0;
     /* Restore if the cloud copy is newer; otherwise the fuller local copy lets the folder catch up on the next save. */
     if(cloudSets>0&&(deviceSets===0||cloudAt>deviceAt+1000)){
+      snapshotBeforeRestore('folder');
       S=normalize(d);
       try{ applyCustomProg(); }catch(e){}
       dirty=false;
       save();
+      setTimeout(()=>{ try{ toast('Newer copy loaded from your folder. Undo in You → Storage.'); }catch(e){} },500);
     }else if(deviceSets>cloudSets||deviceAt>cloudAt){
       dirty=true;
       await writeFolderBackup(false);
@@ -4369,9 +4719,24 @@ function startHold(b){
     const act=el.dataset.hold;
     if(act==='del-best'){
       if(!deleteBestSet(el.dataset.key,el.dataset.entry,+el.dataset.i)) toast('That set is already gone.');
+    } else if(act==='restart-session'){
+      restartSession(el.dataset.key||todayKey());
     }
     try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
   },HOLD_MS);
+}
+function restartSession(key){
+  const k0=key||todayKey(), s=S.sessions[k0];
+  if(!s||s.endedAt) return;
+  const dayId=s.dayId;
+  delete S.sessions[k0];
+  clearRest();
+  const ns=getSession(k0,true,dayId);
+  if(!ns) return;
+  ns.dayId=dayId; ns.startedAt=Date.now(); ns.endedAt=null; ns.pausedMs=0; ns.pausedAt=null; ns.focusEx=null;
+  ns.maxBlocks=planMaxBlocks(dayId);
+  autoSubstitute(ns);
+  save(); render(); toast('Started over from set one.');
 }
 function cancelHold(){
   if(holdTimer){ clearTimeout(holdTimer); holdTimer=null; }
@@ -4401,7 +4766,7 @@ document.addEventListener('keyup',ev=>{
 const TOUR_STEPS=[
   {r:'today', sel:'.weekbar', t:'Your week', d:'Seven days with the sessions you picked. Tap a scheduled day to open it; a finished day opens its summary.'},
   {r:'today', sel:'.station', t:'Today', d:'The session for today with its time and your Level. Start opens the logger that stays at the bottom of the screen.'},
-  {r:'today', sel:['#view .panel.sect','.station'], t:'The movements', d:'Tap a row for its video and notes. The × takes it off today. Sets and reps follow your Level.'},
+  {r:'today', sel:['#view .panel.sect','.station'], t:'The movements', d:'Tap a row for its video and notes. Swipe left to take it off today, or use the arrows to change difficulty.'},
   {r:'today', sel:'#tabbar', t:'The four tabs', d:'Today holds the session. Library has every lift and stretch. Progress keeps the numbers. You holds your plan and setup.'},
   {r:'library', sel:'.libbar', t:'Library', d:'Lifts, stretches and short reads. Search by name or filter by muscle.'},
   {r:'library', sel:'.libcard', t:'Exercise cards', d:'Open one for videos, steps, cues and mistakes. The work for each comes from your Level.'},
@@ -4435,9 +4800,10 @@ function maybeStartTour(delay){
     }catch(e){ console.error('tour',e); }
   }, delay==null?400:delay);
 }
-function startTour(){
+function startTour(manual){
   if(tourEl||QS) return;
-  if(!S.profile.onboarded||S.profile.tourDone) return;
+  if(!S.profile.onboarded) return;
+  if(!manual&&S.profile.tourDone) return;
   if(document.getElementById('deskGate')) return;
   if($('sheet')&&$('sheet').classList.contains('on')) closeSheet();
   if(tourPending){ clearTimeout(tourPending); tourPending=null; }
@@ -4542,6 +4908,7 @@ render();
 maybeDesktopGate();
 resumeTimer();
 maybeStartTour(700);
+maybeShowUpdates(1200);
 window.addEventListener('resize',()=>{ measureChrome(); if(tourEl){ const st=TOUR_STEPS[tourIdx]; const t=st&&tourTarget(st); if(t) paintTour(st,t,tourIdx); } });
 </script>
 
