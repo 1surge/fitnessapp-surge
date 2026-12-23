@@ -812,6 +812,19 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 
 .dock-wheels.solo{grid-template-columns:1fr}
 .dock-wheels.solo .dwheel{width:min(210px,78%);margin:0 auto}
+
+/* fixed arrow column: name (up to 2 lines) | ‹ › | sets × reps */
+.moverow{display:grid;grid-template-columns:minmax(0,1fr) auto 96px;align-items:center;gap:8px;min-height:68px;padding:0}
+.moverow .move-main{width:100%;max-width:100%;justify-content:flex-start;align-self:stretch;display:flex;align-items:center;padding:8px 2px 8px 0;min-height:68px}
+.moverow .move-main>div{min-width:0;width:100%}
+.moverow .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.22;white-space:normal}
+.moverow .move-adj,.moverow .move-ctl{justify-self:center;margin:0}
+.moverow .moveset{width:96px;margin-left:0;padding-left:0;text-align:right;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;line-height:1.08}
+.moverow .moveset--plain{font-family:var(--disp);font-weight:800;font-size:18px}
+.ms-cap{font-family:var(--ui);font-size:8.5px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.rxlab{display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.08;gap:1px}
+.rxlab b{font:inherit;font-weight:800}
+.rxlab small{font-family:var(--ui);font-size:8.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);line-height:1}
 </style>
 </head>
 <body>
@@ -1070,6 +1083,7 @@ function goalAdjust(cfg){
     return o;
   }
   if(g==='mobility') return {...cfg, repLo:cfg.repLo+2, repHi:cfg.repHi+2};
+  if(g==='weightloss') return {...cfg, repLo:cfg.repLo+2, repHi:cfg.repHi+2, rest:Math.max(30,cfg.rest-15)};
   if(g==='fitness') return {...cfg, rest:Math.max(30,cfg.rest-15)};
   return cfg;
 }
@@ -1116,43 +1130,113 @@ function lvBoundedVariant(exId,lv){
   return ladder[0]||exId;
 }
 function adjustRepsStr(str, delta){
-  const s=String(str==null?'':str);
-  const m=s.match(/^\s*(\d+)(?:\s*[–\-]\s*(\d+))?/);
-  if(!m) return s;
+  const t=String(str==null?'':str);
+  const m=t.match(/^\s*(\d+)(?:\s*[–\-]\s*(\d+))?/);
+  if(!m) return t;
   const hasRange=!!m[2];
   const lo=Math.max(1,(+m[1])+delta);
   const hi=hasRange?Math.max(lo+1,(+m[2])+delta):lo;
-  return (hasRange?(lo+'–'+hi):String(lo))+s.slice(m[0].length);
+  return (hasRange?(lo+'–'+hi):String(lo))+t.slice(m[0].length);
 }
-function strengthRepsText(baseReps, lv){
+/* ---------------- exercise prescription ----------------
+   Grounded in guidance rather than one-size-fits-all:
+   · ACSM 2026 Position Stand (Currier et al., MSSE 58(4):851-872): train all major muscle
+     groups >=2 days/week; strength = heavier loads (>=80% 1RM) for 2-3 sets per exercise;
+     hypertrophy = >=10 sets per muscle group per week; equipment type and exercise
+     complexity do not consistently change outcomes, so simple rules beat complicated ones.
+   · ACSM progression models (Kraemer & Ratamess, MSSE 2002): novices do well with
+     8-12 reps per set and 1-3 sets per exercise.
+   Practical translation used below: multi-joint barbell lifts sit at the lower end of the
+   rep range with longer rest; dumbbell/machine compounds sit in the middle; isolation and
+   bodyweight work sit higher with shorter rest; core holds and carries are timed; cardio
+   machines are timed. Sets stay within 2-3 per exercise for non-timed work. */
+const RX_TABLE={
+  heavy:{sets:3,reps:'5–8',rest:120},
+  compound:{sets:3,reps:'8–10',rest:90},
+  unilateral:{sets:3,reps:'8–10 per leg',rest:90},
+  bodyweight:{sets:2,reps:'10–15',rest:60},
+  iso_large:{sets:3,reps:'10–15',rest:75},
+  iso_small:{sets:2,reps:'12–15',rest:60},
+  core_side:{sets:2,reps:'8–10 per side',rest:45},
+  core_reps:{sets:2,reps:'10–15',rest:45},
+  plyo:{sets:2,reps:'8–12',rest:75}
+};
+const RX_TIMED={
+  core_hold:{sets:1,reps:'30–45 sec',rest:45},
+  carry:{sets:1,reps:'30–40 sec',rest:60},
+  conditioning:{sets:1,reps:'12 min',rest:60}
+};
+const RX_SPECIFIC={
+  plank:{reps:'30–45 sec'},'side-plank':{reps:'20–30 sec per side'},'hollow-hold':{reps:'20–30 sec'},'dead-hang':{reps:'20–40 sec'},
+  'incline-walk':{reps:'20 min'},'machine-rowing-erg':{reps:'12 min'},'assault-bike':{reps:'10 min'},'battle-ropes':{reps:'10 min'},'sled-push':{reps:'10 min'},
+  'box-jump':{sets:2,reps:'8–12',rest:75},
+  'farmers-carry':{reps:'30–40 sec',rest:60}
+};
+const RX_CLASS={};
+function rxAssign(cls,ids){ ids.forEach(id=>{ RX_CLASS[id]=cls; }); }
+rxAssign('heavy',['bb-back-squat','bb-front-squat','bb-deadlift','bb-rdl','bb-bench-press','bb-overhead-press','bb-bent-over-row','trap-bar-deadlift','box-squat','machine-hack-squat','good-morning','bb-close-grip-bench']);
+rxAssign('compound',['goblet-squat','db-bench-press','incline-db-press','decline-press','db-close-grip-press','db-shoulder-press','db-arnold-press','db-row','seated-cable-row','lat-pulldown','tbar-row','single-arm-pulldown','chest-supported-row','db-rdl','db-hip-thrust','db-sumo-squat','leg-press','machine-chest-press','machine-shoulder-press','svend-press','kb-swing']);
+rxAssign('unilateral',['db-reverse-lunge','db-bulgarian-split-squat','db-step-up','db-walking-lunge','ffe-split-squat']);
+rxAssign('bodyweight',['bodyweight-squat','push-up','diamond-pushup','glute-bridge','bw-chest-dip','bw-pull-up','bw-chin-up','bench-dip','sissy-squat','nordic-curl','tibialis-raise','box-jump','mountain-climber','band-lateral-walk','bw-ab-wheel','bw-hanging-knee-raise','hanging-leg-raise']);
+rxAssign('iso_large',['leg-extension','leg-curl','machine-lying-leg-curl','pec-deck','cable-chest-fly','calf-raise','machine-seated-calf-raise','cable-hip-abduction','machine-hip-abduction','hip-adduction','cable-glute-kickback','cable-face-pull','db-reverse-fly','y-raise','db-shrug','cable-upright-row']);
+rxAssign('iso_small',['db-lateral-raise','cable-lateral-raise','db-front-raise','bus-driver','cable-external-rotation','band-pull-apart','db-curl','db-hammer-curl','db-incline-curl','machine-preacher-curl','concentration-curl','cable-curl','db-zottman-curl','db-spider-curl','cable-rope-hammer-curl','db-cross-body-hammer-curl','bb-reverse-curl','ez-reverse-curl','cable-reverse-curl','db-wrist-curl','db-wrist-extension','plate-pinch-hold','wrist-roller','cable-triceps-pushdown','cable-rope-pushdown','overhead-cable-extension','db-overhead-triceps-extension','ez-skullcrusher','bb-jm-press','db-triceps-kickback','db-tate-press']);
+rxAssign('core_side',['dead-bug','bird-dog','pallof-press','cable-woodchop','bw-russian-twist']);
+rxAssign('core_reps',['cable-crunch','decline-situp']);
+rxAssign('core_hold',['plank','side-plank','hollow-hold','dead-hang']);
+rxAssign('carry',['farmers-carry']);
+rxAssign('conditioning',['incline-walk','machine-rowing-erg','assault-bike','battle-ropes','sled-push']);
+function rxClassOf(exId){ return RX_CLASS[exId]||'compound'; }
+function rxIsTimedClass(cls){ return cls==='core_hold'||cls==='carry'||cls==='conditioning'; }
+function rxRaw(exId){
+  const cls=rxClassOf(exId);
+  const base=rxIsTimedClass(cls)?RX_TIMED[cls]:RX_TABLE[cls];
+  return Object.assign({cls},base,RX_SPECIFIC[exId]||{});
+}
+function rxFor(exId,lv){
+  const raw=rxRaw(exId), cls=raw.cls, timed=rxIsTimedClass(cls);
   const t=(clamp(lv|0,LEVEL_MIN,LEVEL_MAX)-1)/(LEVEL_MAX-1);
-  const shift=Math.round((0.5-t)*6);      /* easier at low levels, heavier ranges higher up */
-  let out=adjustRepsStr(baseReps||'8–10', shift);
   const g=(S.plan&&S.plan.goal)||'';
-  if(g==='strength') out=adjustRepsStr(out,-2);
-  else if(g==='mobility') out=adjustRepsStr(out,2);
-  return out;
+  let sets=raw.sets, reps=raw.reps, rest=raw.rest;
+  if(!timed){
+    const n=clamp(lv|0,LEVEL_MIN,LEVEL_MAX);
+    sets=n>=8?Math.min(5,sets+1):sets;   /* class differences stay visible at every level */
+    const shift=Math.round((0.5-t)*6);           /* low level: easier/higher reps; high level: heavier/lower reps */
+    let delta=shift;
+    if(g==='strength') delta-=2; else if(g==='mobility'||g==='weightloss') delta+=2;
+    reps=adjustRepsStr(reps,delta);
+    /* rest drifts with level, but keeps each class's own spacing visible (heavy vs isolation) */
+    const lvRest=stageSettings(n).rest-105;
+    rest=clamp(rest+Math.round((lvRest*0.5)/5)*5,30,300);
+  }
+  if(g==='strength') rest=Math.min(300,rest+30);
+  else if(g==='fitness'||g==='weightloss') rest=Math.max(30,rest-15);
+  rest=Math.round(rest/5)*5;
+  return {cls,sets,reps,rest,timed};
 }
-function strengthSetsNum(baseSets, lv){
-  const bs=clamp(+baseSets||3,1,6), n=clamp(lv|0,LEVEL_MIN,LEVEL_MAX);
-  return n<=3?Math.max(2,bs-1):n<=7?bs:Math.min(5,bs+1);
-}
-function strengthRestNum(baseRest, lv){
-  const cfg=stageSettings(clamp(lv|0,LEVEL_MIN,LEVEL_MAX));
-  const r=Math.round(((+(baseRest||90))*(cfg.rest/105))/15)*15;
-  return clamp(r,30,300);
+function rxParse(reps){
+  const m=String(reps||'').match(/^\s*(\d+)(?:\s*[–\-]\s*(\d+))?/);
+  const lo=m?+m[1]:8, hi=m&&m[2]?+m[2]:lo;
+  return {lo,hi:Math.max(lo,hi)};
 }
 function baseBlockAnywhere(exId){
   for(const d of Object.keys(P)){ const b=blockFor(d,exId); if(b) return b; }
   return null;
 }
 function exerciseBasePreset(exId, lv){
-  const raw=baseBlockAnywhere(exId);
-  if(!raw){ const cfg=stageSettings(lv); return {sets:cfg.sets,repLo:cfg.repLo,repHi:cfg.repHi,rest:cfg.rest}; }
-  const reps=strengthRepsText(raw.reps||'8–10', lv);
-  const m=String(reps).match(/^\s*(\d+)(?:\s*[–\-]\s*(\d+))?/);
-  const lo=m?+m[1]:8, hi=m&&m[2]?+m[2]:lo;
-  return {sets:strengthSetsNum(raw.sets,lv),repLo:lo,repHi:Math.max(lo,hi),rest:strengthRestNum(raw.rest,lv)};
+  const rx=rxFor(exId,lv), q=rxParse(rx.reps);
+  return {sets:rx.sets,repLo:q.lo,repHi:q.hi,rest:rx.rest};
+}
+function defaultVariantFor(dayId,baseEx,lv){
+  /* An explicit arrow choice always wins */
+  const o=S.levels&&S.levels[baseEx];
+  if(o&&o.rung!=null){
+    const L=ladderListFor(baseEx), pick=L[clamp(o.rung|0,0,L.length-1)];
+    if(pick&&!isBlocked(pick)) return pick;
+  }
+  /* Weight-loss days are machine + cardio days: stay on the programmed exercise at every
+     level unless the user moves the arrows themselves. */
+  if(String(dayId||'').indexOf('WL-')===0) return isBlocked(baseEx)?lvBoundedVariant(baseEx,lv):baseEx;
+  return lvBoundedVariant(baseEx,lv);
 }
 function resolveBlock(dayId,exId){
   const base=blockFor(dayId,exId);
@@ -1161,13 +1245,19 @@ function resolveBlock(dayId,exId){
   const isStrength=(day.kind||'strength')==='strength';
   const st=lvState(base.ex);
   const cfg=st.custom?{...st.custom}:{...stageSettings(st.lv)};
-  const cond=isCondBlock(base);
-  /* The Level reshapes strength days only. Recovery days and timed blocks keep the program's numbers. */
-  const variant=(isStrength&&!cond)?lvBoundedVariant(base.ex,st.lv):base.ex;
-  const block={...base,ex:variant,baseEx:base.ex,note:base.note||'',lvl:st.lv,custom:st.custom||null,customPreset:st.customPreset||'',presetName:st.customPreset||(st.custom?'Custom':''),cond};
-  if(cond||!isStrength){ block.sets=1; block.rest=base.rest||(cond?60:45); block.reps=base.reps; }
+  /* The Level reshapes strength days only. Recovery days keep the program's numbers. */
+  const variant=isStrength?defaultVariantFor(dayId,base.ex,st.lv):base.ex;
+  const rx=rxFor(variant,st.lv);
+  const cond=isStrength?rx.timed:isCondBlock(base);
+  const block={...base,ex:variant,baseEx:base.ex,note:base.note||'',lvl:st.lv,custom:st.custom||null,customPreset:st.customPreset||'',presetName:st.customPreset||(st.custom?'Custom':''),cond,rxCls:rx.cls};
+  if(!isStrength){ block.sets=1; block.rest=base.rest||(cond?60:45); block.reps=base.reps; }
+  else if(cond){
+    block.sets=1;
+    block.reps=(base.ex===variant&&isCondBlock(base))?base.reps:rx.reps;
+    block.rest=rx.rest;
+  }
   else if(st.custom){ block.sets=cfg.sets; block.rest=cfg.rest||0; block.reps=repsText(cfg); }
-  else { block.sets=strengthSetsNum(base.sets,st.lv); block.rest=strengthRestNum(base.rest,st.lv); block.reps=strengthRepsText(base.reps,st.lv); }
+  else { block.sets=rx.sets; block.reps=rx.reps; block.rest=rx.rest; }
   block.effectiveReps=block.reps;
   return block;
 }
@@ -1341,12 +1431,13 @@ function openLevelInfo(){
 const GOALS={
   strength:{name:'Get stronger',blurb:'Heavier lifts with clean form.',slots:{2:['A','B'],3:['A','B','C'],4:['U-A','L-A','U-B','L-B'],5:['U-5','L-5','PUSH','PULL','LEGS']}},
   muscle:{name:'Build muscle',blurb:'Steady volume and more size.',slots:{2:['A','B'],3:['A','B','C'],4:['U-A','L-A','U-B','L-B'],5:['U-5','L-5','PUSH','PULL','LEGS']}},
+  weightloss:{name:'Lose weight',blurb:'Cardio and machine circuits that burn energy.',slots:{2:['WL-A','WL-B'],3:['WL-A','WL-B','WL-C'],4:['WL-A','WL-B','WL-C','WL-D'],5:['WL-A','WL-B','WL-C','WL-D','WL-E']}},
   fitness:{name:'Get fitter & leaner',blurb:'More energy, less fat, everyday strength.',slots:{2:['A','R2'],3:['A','B','R2'],4:['A','B','R1','R2'],5:['A','B','C','R1','R2']}},
   mobility:{name:'Move & feel better',blurb:'Mobility, posture and fewer aches.',slots:{2:['R1','R2'],3:['R1','A','R2'],4:['R1','A','R2','B'],5:['R1','A','R2','B','C']}}
 };
 const WEEKDAY_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const WEEKDAY_LONG=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-const SLOT_SHORT={A:'Full A',B:'Full B',C:'Full C','U-A':'Upper A','L-A':'Lower A','U-B':'Upper B','L-B':'Lower B','U-5':'Upper','L-5':'Lower',PUSH:'Push',PULL:'Pull',LEGS:'Legs',R1:'Rec 1',R2:'Rec 2'};
+const SLOT_SHORT={A:'Full A',B:'Full B',C:'Full C','U-A':'Upper A','L-A':'Lower A','U-B':'Upper B','L-B':'Lower B','U-5':'Upper','L-5':'Lower',PUSH:'Push',PULL:'Pull',LEGS:'Legs',R1:'Rec 1',R2:'Rec 2','WL-A':'Mach A','WL-B':'Mach B','WL-C':'Mach C','WL-D':'Mach D','WL-E':'Mach E'};
 function slotName(id){ return SLOT_SHORT[id]||(P[id]?P[id].title:(id||'Rest')); }
 /* Default training days: placed to include weekends and avoid two rest days in a row. */
 const DOW_PRESET={2:[1,4],3:[0,2,4],4:[0,1,3,5],5:[0,1,2,4,5]};
@@ -1814,6 +1905,14 @@ function tempoHTML(exId,key){
   </div>`;
 }
 
+function movesetHTML(b,rec){
+  if(b.cond||rec) return `<span class="moveset moveset--plain">${esc(b.reps)}</span>`;
+  return `<span class="moveset"><span class="ms-num">${b.sets} × ${esc(b.reps)}</span><span class="ms-cap">sets × reps</span></span>`;
+}
+function rxTagHTML(b){
+  if(b.cond) return `<span class="tag tag--sig">${esc(b.reps)}</span>`;
+  return `<span class="tag tag--sig rxlab"><b>${b.sets} × ${esc(b.reps)}</b><small>sets × reps</small></span>`;
+}
 /* ---------------- today ---------------- */
 function viewToday(){
   const k=todayKey(), sess=S.sessions[k];
@@ -2001,7 +2100,7 @@ function openDayPreview(dayId,key){
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p class="small muted" style="margin-top:10px">${esc(d.subtitle)} · ${S.plan&&S.plan.minutes?esc(minutesText(S.plan.minutes)):esc(d.duration)}</p>
     <div class="panel" style="margin-top:14px;padding:4px 14px">
-      ${blocks.map((b,i)=>{const e=EX[b.ex]||ST[b.ex];const rec=(d.kind||'strength')!=='strength';return `<div class="listrow" style="cursor:default"><div style="min-width:0"><div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div></div><span class="moveset">${(b.cond||rec)?esc(b.reps):`${b.sets} × ${esc(b.reps)}`}</span></div>`;}).join('')}
+      ${blocks.map((b,i)=>{const e=EX[b.ex]||ST[b.ex];const rec=(d.kind||'strength')!=='strength';return `<div class="listrow" style="cursor:default"><div style="min-width:0"><div class="nm">${pad2(i+1)} · ${esc(e?e.name:b.ex)}</div></div>${movesetHTML(b,rec)}</div>`;}).join('')}
     </div>
     <p class="tiny muted" style="margin-top:12px">This session starts on its day from Today.</p>
     <div style="height:8px"></div>`);
@@ -2075,7 +2174,7 @@ function readyHTML(k){
             ${REORDER
               ? `<div class="move-ctl"><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="-1" aria-label="Move ${esc(e?e.name:'movement')} up" ${i===0?'disabled':''}>↑</button><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="1" aria-label="Move ${esc(e?e.name:'movement')} down" ${i===blocks.length-1?'disabled':''}>↓</button></div>`
               : `<span class="move-adj" role="group" aria-label="Difficulty for ${esc(e?e.name:'movement')}"><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="-1" aria-label="Easier variation" ${(len<2||curIx<=0)?'disabled':''}>‹</button><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="1" aria-label="Harder variation" ${(len<2||curIx>=len-1)?'disabled':''}>›</button></span>`}
-            <span class="moveset">${(b.cond||d.kind!=='strength')?esc(b.reps):`${b.sets} × ${esc(b.reps)}`}</span>
+            ${movesetHTML(b,d.kind!=='strength')}
           </div>
         </div>`;}).join('')}
     </div>
@@ -2144,7 +2243,7 @@ function activeHTML(k,sess){
       <div class="kicker">Station ${pad2(idx+1)} of ${pad2(resolved.length)} · set ${Math.min(doneCount(sess,b.ex)+1,b.sets)} of ${b.sets}</div>
       <h1>${esc(e.name)}</h1>
       <div class="station-meta">
-        <span class="tag tag--sig">${b.cond?esc(b.reps):`${b.sets} × ${esc(b.reps)}`}</span>
+        ${rxTagHTML(b)}
         <button class="tag" data-act="level-info" style="cursor:pointer">Level ${b.lvl} ›</button>
         ${customName?`<span class="tag tag--sig">${esc(customName)}</span>`:''}
         <button class="tag" data-act="open-ex" data-ex="${b.ex}" style="cursor:pointer">Guide ›</button>
@@ -2600,7 +2699,7 @@ function openLearn(i){
     <p class="small" style="margin-top:14px;white-space:pre-wrap">${esc(s.body||'')}</p>
     ${(s.sources&&s.sources.length)?`<div class="kicker" style="margin-top:20px">Sources</div>
     <div class="srclist">${s.sources.map(src=>`<a class="listrow srcrow" href="${esc(src.u)}" target="_blank" rel="noopener"><div style="min-width:0"><div class="nm" style="font-weight:700;font-size:13px;line-height:1.4;white-space:normal">${esc(src.t)}</div><div class="sub">${esc(src.a)}</div></div><span class="chev">↗</span></a>`).join('')}</div>
-    <p class="tiny muted" style="margin-top:10px">The article draws on the research above. Links open PubMed.</p>`:''}
+    <p class="tiny muted" style="margin-top:10px">The article draws on the research above. Links open the source.</p>`:''}
     <div style="height:12px"></div>`);
 }
 
@@ -3078,11 +3177,13 @@ document.addEventListener('click',ev=>{
       const dayId=dayForDate(k)||(sess&&sess.dayId); if(!dayId) break;
       const ladder=ladderListFor(base); if(ladder.length<2) break;
       const lv=levelOf();
-      let cur=ladder.indexOf(variantFor(base,lv)); if(cur<0) cur=0;
+      const curB=resolvedBlockFor(dayId,base);
+      let cur=ladder.indexOf(curB?curB.ex:variantFor(base,lv)); if(cur<0) cur=0;
       const next=clamp(cur+dir,0,ladder.length-1);
       if(next===cur){ toast(dir<0?'That is the easiest option here.':'That is the hardest option here.'); break; }
+      const defEx=defaultVariantFor(dayId,base,lv);
       S.levels[base]=Object.assign({},S.levels[base]||{},{rung:next});
-      if(next===levelRungIndex(base,lv)) delete S.levels[base].rung;
+      if(ladder[next]===defEx || next===levelRungIndex(base,lv)) delete S.levels[base].rung;
       save(); render(); buzz(8);
       break;
     }
