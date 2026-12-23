@@ -945,7 +945,7 @@ const isBlocked=id=>exNeeds(id).some(t=>S.equipment[t]===false);
 
 /* ---------------- state ---------------- */
 function blank(){
-  return {v:5,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},orders:{},plan:null,level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''}};
+  return {v:5,profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},orders:{},plan:null,added:{},level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''}};
 }
 let S=null;
 /* storage choice: 'device' or 'folder'. Folder handle lives in memory + IndexedDB. */
@@ -966,6 +966,13 @@ function normalize(o){
   o.levels=o.levels&&typeof o.levels==='object'?o.levels:{};
   o.levelPresets=o.levelPresets&&typeof o.levelPresets==='object'?o.levelPresets:{};
   o.orders=o.orders&&typeof o.orders==='object'?o.orders:{};
+  o.added=(o.added&&typeof o.added==='object')?o.added:{};
+  Object.keys(o.added).forEach(d=>{
+    const arr=o.added[d];
+    if(!Array.isArray(arr)){ delete o.added[d]; return; }
+    o.added[d]=arr.filter(x=>x&&EX[x.ex]).map(x=>({ex:x.ex,sets:+x.sets||3,reps:x.reps||'8–10',rest:+x.rest||90,note:x.note||''}));
+    if(!o.added[d].length) delete o.added[d];
+  });
   Object.keys(o.sessions).forEach(k=>{ if(o.sessions[k]&&o.sessions[k].cancelled) delete o.sessions[k]; });
   o.top=Object.assign(b.top,o.top||{});
   if(o.top.type==='music') o.top.type='none';
@@ -1238,7 +1245,7 @@ function defaultVariantFor(dayId,baseEx,lv){
   if(String(dayId||'').indexOf('WL-')===0) return isBlocked(baseEx)?lvBoundedVariant(baseEx,lv):baseEx;
   return lvBoundedVariant(baseEx,lv);
 }
-function resolveBlock(dayId,exId){
+function resolveBlock(dayId,exId,forceVariant){
   const base=blockFor(dayId,exId);
   if(!base) return null;
   const day=P[dayId]||{};
@@ -1246,7 +1253,8 @@ function resolveBlock(dayId,exId){
   const st=lvState(base.ex);
   const cfg=st.custom?{...st.custom}:{...stageSettings(st.lv)};
   /* The Level reshapes strength days only. Recovery days keep the program's numbers. */
-  const variant=isStrength?defaultVariantFor(dayId,base.ex,st.lv):base.ex;
+  let variant=isStrength?defaultVariantFor(dayId,base.ex,st.lv):base.ex;
+  if(isStrength&&forceVariant&&(EX[forceVariant]||ST[forceVariant])) variant=forceVariant;
   const rx=rxFor(variant,st.lv);
   const cond=isStrength?rx.timed:isCondBlock(base);
   const block={...base,ex:variant,baseEx:base.ex,note:base.note||'',lvl:st.lv,custom:st.custom||null,customPreset:st.customPreset||'',presetName:st.customPreset||(st.custom?'Custom':''),cond,rxCls:rx.cls};
@@ -1276,12 +1284,13 @@ function blocksForDay(dayId){
   const day=P[dayId]; if(!day) return [];
   const out=[], seen=new Set();
   const isStrength=(day.kind||'strength')==='strength';
-  day.blocks.forEach(raw=>{
+  const raws=[...day.blocks,...(((typeof S!=='undefined'&&S&&S.added&&S.added[dayId])||[]))];
+  raws.forEach(raw=>{
     let r=resolveBlock(dayId,raw.ex);
     if(!r) return;
     if(seen.has(r.ex)&&isStrength&&!r.cond){
       const uniq=resolveVariantUnique(raw.ex,r.lvl,seen);
-      if(uniq!==r.ex) r=Object.assign({},r,{ex:uniq});
+      if(uniq!==r.ex){ const r2=resolveBlock(dayId,raw.ex,uniq); if(r2) r=r2; }
     }
     if(seen.has(r.ex)) return;
     seen.add(r.ex); out.push(r);
@@ -1299,7 +1308,12 @@ function sessionBlocks(sess){
   /* Sessions recorded before planned trimming existed are never trimmed retroactively. */
   const historical=sess&&sess.maxBlocks==null&&(sess.startedAt||sess.endedAt);
   const maxN=(sess&&sess.maxBlocks!=null)?sess.maxBlocks:(historical?0:planMaxBlocks(dayId));
-  if(maxN&&res.length>maxN) res=res.slice(0,maxN);
+  if(maxN&&res.length>maxN){
+    const addedIds=new Set((((typeof S!=='undefined'&&S&&S.added&&S.added[dayId])||[])).map(x=>x.ex));
+    let n=0; const keep=[];
+    res.forEach(b=>{ const isAdd=addedIds.has(b.baseEx); if(isAdd||n<maxN){ keep.push(b); if(!isAdd) n++; } });
+    res=keep;
+  }
   const rem=(sess&&sess.removed)||[];
   return rem.length?res.filter(b=>!rem.includes(b.baseEx)&&!rem.includes(b.ex)):res;
 }
@@ -1462,7 +1476,7 @@ function planMaxBlocks(dayId){
   const mins=+(S.plan&&S.plan.minutes)||0;
   const d=P[dayId]; if(!d||!d.blocks) return 0;
   if(!mins) return 0;
-  const n=mins<=30?4:mins<=45?5:mins<=60?7:mins<=75?d.blocks.length:99;
+  const n=mins<=30?4:mins<=45?5:mins<=60?7:mins<=75?9:d.blocks.length;
   return Math.min(n,d.blocks.length);
 }
 function dayForDate(k){
@@ -1482,12 +1496,18 @@ function entryFor(sess,exId){
   if(!sess.entries[exId]) sess.entries[exId]={sets:[]};
   return sess.entries[exId];
 }
-function blockFor(dayId,exId){ const d=P[dayId]; return d?d.blocks.find(b=>b.ex===exId):null; }
+function blockFor(dayId,exId){
+  const d=P[dayId]; if(!d) return null;
+  const b=d.blocks.find(b=>b.ex===exId); if(b) return b;
+  const a=(typeof S!=='undefined'&&S&&S.added&&S.added[dayId])||[];
+  return a.find(x=>x.ex===exId)||null;
+}
 function rawBlockFor(dayId,exId){
   const direct=blockFor(dayId,exId);
   if(direct) return direct;
   const d=P[dayId]; if(!d) return null;
-  for(const b of d.blocks){
+  const raws=[...d.blocks,...(((typeof S!=='undefined'&&S&&S.added&&S.added[dayId])||[]))];
+  for(const b of raws){
     const r=resolveBlock(dayId,b.ex);
     if(r&&r.ex===exId) return b;
   }
@@ -1905,6 +1925,47 @@ function tempoHTML(exId,key){
   </div>`;
 }
 
+/* pick a sensible extra movement for a day: matches the day's focus, fills the least-covered
+   muscles, respects switched-off equipment, and always has a ladder so the arrows work */
+const PICK_GROUPS={
+  PUSH:['Chest','Shoulders','Triceps'],
+  PULL:['Back','Biceps','Forearms'],
+  LEGS:['Quads','Hamstrings','Glutes','Calves'],
+  'L-A':['Quads','Hamstrings','Glutes','Calves'],'L-B':['Quads','Hamstrings','Glutes','Calves'],'L-5':['Quads','Hamstrings','Glutes','Calves'],
+  'U-A':['Chest','Back','Shoulders','Biceps','Triceps','Forearms'],'U-B':['Chest','Back','Shoulders','Biceps','Triceps','Forearms'],'U-5':['Chest','Back','Shoulders','Biceps','Triceps','Forearms']
+};
+function autoPickMovement(dayId){
+  const d=P[dayId]; if(!d) return null;
+  const blocks=blocksForDay(dayId);
+  const used=new Set();
+  blocks.forEach(b=>{ used.add(b.baseEx); used.add(b.ex); });
+  const counts={};
+  blocks.forEach(b=>{ const e=EX[b.ex]; ((e&&e.groups)||[]).forEach(g=>{ counts[g]=(counts[g]||0)+1; }); });
+  const isWL=String(dayId).indexOf('WL-')===0;
+  const focus=isWL?null:(PICK_GROUPS[dayId]||null);
+  const lv=levelOf(), main={focus:[],core:[]};
+  Object.keys(D.ladders||{}).forEach(id=>{
+    const e=EX[id]; if(!e||used.has(id)||isBlocked(id)) return;
+    if(ladderListFor(id).length<2) return;            /* must support the arrows like every other movement */
+    const rx=rxFor(id,lv);
+    const mainGroup=(e.groups||[])[0]||'';            /* first group is the movement's main muscle */
+    if(isWL){ if(!(e.equip||[]).some(x=>['machine','cable','treadmill'].includes(x))) return; }
+    else if(rx.timed) return;                         /* lifting days add lifting, not extra cardio */
+    const groups=e.groups||[];
+    let score=0;
+    groups.forEach(g=>{ score+=1/(1+(counts[g]||0)*1.6); });
+    if(rx.cls==='compound'||rx.cls==='heavy') score+=0.35;
+    if(rx.cls==='iso_small') score-=0.15;
+    if(isWL&&rx.timed) score+=0.35;
+    if(groups.length>1) score*=1+0.12*Math.min(3,groups.length-1);
+    /* main day muscles first; core only once there is nothing left for the day's own muscles */
+    if(!focus||focus.includes(mainGroup)) main.focus.push({id,score});
+    else if(mainGroup==='Core') main.core.push({id,score});
+  });
+  let cands=main.focus.length?main.focus:main.core;
+  cands.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+  return cands.length?cands[0].id:null;
+}
 function movesetHTML(b,rec){
   if(b.cond||rec) return `<span class="moveset moveset--plain">${esc(b.reps)}</span>`;
   return `<span class="moveset"><span class="ms-num">${b.sets} × ${esc(b.reps)}</span><span class="ms-cap">sets × reps</span></span>`;
@@ -1912,6 +1973,40 @@ function movesetHTML(b,rec){
 function rxTagHTML(b){
   if(b.cond) return `<span class="tag tag--sig">${esc(b.reps)}</span>`;
   return `<span class="tag tag--sig rxlab"><b>${b.sets} × ${esc(b.reps)}</b><small>sets × reps</small></span>`;
+}
+/* ---------------- share ---------------- */
+function shareUrl(){
+  try{
+    if(/^https?:/.test(location.protocol)&&!/localhost|127\.0\.0\.1/.test(location.hostname)) return location.origin+location.pathname;
+  }catch(e){}
+  return 'https://surgefitness.surge.sh/';
+}
+function shareMessage(url){ return 'SURGE — a simple, no-nonsense gym routine app: '+url; }
+function openShareFallback(url){
+  const msg=shareMessage(url);
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">Share</div>
+      <h2 class="disp" style="font-size:34px;margin-top:4px">Send SURGE</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="small muted" style="margin-top:10px">On an iPhone the Share button opens the iOS share sheet — Messages, AirDrop, WhatsApp and the rest. On a computer, use one of these.</p>
+    <div class="panel" style="margin-top:14px;padding:4px 14px">
+      <button class="listrow" data-act="share-copy" data-url="${esc(url)}"><div style="min-width:0"><div class="nm">Copy link</div><div class="sub">${esc(url.replace(/^https?:\/\//,''))}</div></div><span class="chev">⧉</span></button>
+      <a class="listrow" style="text-decoration:none" href="sms:&body=${encodeURIComponent(msg)}"><div style="min-width:0"><div class="nm">Messages</div><div class="sub">Send by text</div></div><span class="chev">›</span></a>
+      <a class="listrow" style="text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><div style="min-width:0"><div class="nm">WhatsApp</div><div class="sub">Open WhatsApp with the link</div></div><span class="chev">›</span></a>
+      <a class="listrow" style="text-decoration:none;border-bottom:0" href="mailto:?subject=${encodeURIComponent('SURGE gym log')}&body=${encodeURIComponent(msg)}"><div style="min-width:0"><div class="nm">Email</div><div class="sub">Send by email</div></div><span class="chev">›</span></a>
+    </div>
+    <div style="height:10px"></div>`);
+}
+function shareApp(){
+  const url=shareUrl(), msg=shareMessage(url);
+  if(navigator.share){
+    try{
+      navigator.share({title:'SURGE — gym log',text:'SURGE — a simple, no-nonsense gym routine app.',url:url}).catch(err=>{
+        if(!err||err.name!=='AbortError') openShareFallback(url);
+      });
+      return;
+    }catch(e){}
+  }
+  openShareFallback(url);
 }
 /* ---------------- today ---------------- */
 function viewToday(){
@@ -2027,6 +2122,7 @@ function finishQuestionnaire(){
   const needTour=!S.profile.tourDone;
   const sc=qPreviewSchedule(q);
   S.plan=Object.assign({},S.plan||{},{goal:q.goal,minutes:+q.minutes,days:+q.days,schedule:sc,setAt:Date.now(),schedV:2});
+  { const tk=todayKey(), ts=S.sessions[tk]; if(ts&&!ts.startedAt) ts.maxBlocks=planMaxBlocks(dayForDate(tk)); }
   S.profile.units=q.units||S.profile.units||'lb';
   S.profile.onboarded=true;
   QS=null;
@@ -2094,7 +2190,7 @@ function resetScheduleEvenly(){
 /* preview a scheduled day without starting it */
 function openDayPreview(dayId,key){
   const d=P[dayId]; if(!d) return;
-  const blocks=blocksForDay(dayId);
+  const blocks=sessionBlocks({dayId});
   openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">${esc(dayName(key))}</div>
       <h2 class="disp" style="font-size:32px;margin-top:4px">${esc(d.title)}</h2></div>
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -2156,7 +2252,8 @@ function readyHTML(k){
     <div class="panel sect">
       <div class="head"><h2>Today's movements</h2>
         <div class="move-tools">
-          ${removedN?`<button class="tiny muted" data-act="restore-removed" style="text-decoration:underline">Restore removed</button>`:`<span class="tiny muted">${blocks.length} stations</span>`}
+          ${removedN?`<button class="tiny muted" data-act="restore-removed" style="text-decoration:underline">Restore</button>`:''}
+          <button class="chip chip--sm" data-act="add-movement" aria-label="Add another movement">+ Add</button>
           <button class="chip chip--sm${REORDER?' is-on':''}" data-act="reorder-toggle" aria-pressed="${REORDER}">${REORDER?'Done':'Reorder'}</button>
         </div>
       </div>
@@ -2488,8 +2585,10 @@ function viewYou(){
         <button class="btn btn--sm" data-act="q-retake">${S.plan?'Change':'Take'}</button></div>
       <div class="listrow"><div><div class="nm">Schedule</div><div class="sub">${esc(schedText)}</div></div>
         <button class="btn btn--sm" data-act="sched-open">Edit</button></div>
-      <div class="listrow" style="border-bottom:0"><div><div class="nm">Level ${L.n} · ${esc(bandFor(L.n).name)}</div><div class="sub">${L.n>=LEVEL_MAX?'Top level':fmtXp(L.xp)+' of '+L.need+' toward Level '+(L.n+1)}</div></div>
+      <div class="listrow"><div><div class="nm">Level ${L.n} · ${esc(bandFor(L.n).name)}</div><div class="sub">${L.n>=LEVEL_MAX?'Top level':fmtXp(L.xp)+' of '+L.need+' toward Level '+(L.n+1)}</div></div>
         <button class="btn btn--sm" data-act="level-info">Details</button></div>
+      <div class="listrow" style="border-bottom:0"><div><div class="nm">Share SURGE</div><div class="sub">Send the app to a friend — opens your phone's share sheet.</div></div>
+        <button class="btn btn--sm btn--primary" data-act="share-app">Share</button></div>
     </div>
     <div class="panel sect">
       <div class="head"><h2>Preferences</h2></div>
@@ -3063,11 +3162,42 @@ document.addEventListener('click',ev=>{
       toast('Clock is running.');
       break;
     }
+    case 'share-app': { shareApp(); break; }
+    case 'share-copy': {
+      const u=el.dataset.url||shareUrl();
+      const done=()=>toast('Link copied.');
+      const fail=()=>{
+        try{
+          const ta=document.createElement('textarea'); ta.value=u; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done();
+        }catch(e){ toast('Copy the link from the box.'); }
+      };
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(u).then(done,fail); } else fail();
+      break;
+    }
+    case 'add-movement': {
+      const dayId=(S.sessions[k]&&S.sessions[k].dayId)||dayForDate(k);
+      if(!dayId){ toast('Rest day — nothing to add.'); break; }
+      const pick=autoPickMovement(dayId);
+      if(!pick){ toast('No more movements left to add for this day.'); break; }
+      const rx=rxFor(pick,levelOf());
+      S.added=S.added||{}; (S.added[dayId]=S.added[dayId]||[]).push({ex:pick,sets:rx.sets,reps:rx.reps,rest:rx.rest,note:''});
+      save(); render(); buzz(10);
+      const nb=blocksForDay(dayId).find(b=>b.baseEx===pick);
+      toast('Added '+((EX[nb?nb.ex:pick]||EX[pick]||{name:pick}).name)+'.');
+      break;
+    }
     case 'remove-movement': {
       const dayId=(S.sessions[k]&&S.sessions[k].dayId)||dayForDate(k)||'A';
+      const ex=el.dataset.ex;
+      const added=(S.added&&S.added[dayId])||[];
+      const ai=added.findIndex(a=>a.ex===ex);
+      if(ai>=0){
+        added.splice(ai,1); if(!added.length) delete S.added[dayId];
+        save(); render(); toast('Removed for today.'); break;
+      }
       const s=getSession(k,true,dayId); if(!s) break;
       s.removed=s.removed||[];
-      const ex=el.dataset.ex;
       if(ex&&!s.removed.includes(ex)) s.removed.push(ex);
       save(); render(); toast('Removed for today.');
       break;
@@ -3147,6 +3277,7 @@ document.addEventListener('click',ev=>{
       const s=getSession(k,true,dayId);
       if(!s) break;
       s.dayId=dayId; s.startedAt=Date.now(); s.endedAt=null; s.pausedMs=0; s.pausedAt=null;
+      s.maxBlocks=planMaxBlocks(dayId);
       autoSubstitute(s);
       save(); render();
       toast('Clock is running.');
