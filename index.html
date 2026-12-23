@@ -799,8 +799,16 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 .eqpop-art svg{width:190px;height:127px;display:block;margin:0 auto}
 .eqpop-name{font-family:var(--disp);font-weight:900;font-size:23px;text-transform:uppercase;letter-spacing:.04em;margin-top:8px}
 .eqpop-hint{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--muted);margin-top:4px}
-.eqpop-x{position:absolute;right:8px;top:8px;width:40px;height:40px;border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;border-radius:10px}
+.eqpop-x{position:absolute;right:12px;top:12px;z-index:3;width:34px;height:34px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .eqpop-x:active{color:var(--chalk)}
+
+.moverow .move-main{flex:0 1 auto;width:auto;max-width:100%;justify-content:flex-start;padding:14px 2px 14px 0}
+.moverow .move-adj{flex:0 0 auto;gap:4px}
+.moverow .moveset{margin-left:auto;padding-left:8px;min-width:0;text-align:right}
+.moverow .rungbtn{width:32px;height:34px}
+
+.eqpop-img{width:100%;height:172px;object-fit:cover;border-radius:10px;display:block;background:var(--bg2);border:1px solid var(--line)}
+.eqpop-cred{display:inline-block;margin-top:9px;font-size:9.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line2)}
 </style>
 </head>
 <body>
@@ -1089,6 +1097,45 @@ function lvBoundedVariant(exId,lv){
   const ladder=[...new Set(src.length?src:[exId])].filter(id=>(EX[id]||ST[id])&&!isBlocked(id));
   return ladder[0]||exId;
 }
+function adjustRepsStr(str, delta){
+  const s=String(str==null?'':str);
+  const m=s.match(/^\s*(\d+)(?:\s*[–\-]\s*(\d+))?/);
+  if(!m) return s;
+  const hasRange=!!m[2];
+  const lo=Math.max(1,(+m[1])+delta);
+  const hi=hasRange?Math.max(lo+1,(+m[2])+delta):lo;
+  return (hasRange?(lo+'–'+hi):String(lo))+s.slice(m[0].length);
+}
+function strengthRepsText(baseReps, lv){
+  const t=(clamp(lv|0,LEVEL_MIN,LEVEL_MAX)-1)/(LEVEL_MAX-1);
+  const shift=Math.round((0.5-t)*6);      /* easier at low levels, heavier ranges higher up */
+  let out=adjustRepsStr(baseReps||'8–10', shift);
+  const g=(S.plan&&S.plan.goal)||'';
+  if(g==='strength') out=adjustRepsStr(out,-2);
+  else if(g==='mobility') out=adjustRepsStr(out,2);
+  return out;
+}
+function strengthSetsNum(baseSets, lv){
+  const bs=clamp(+baseSets||3,1,6), n=clamp(lv|0,LEVEL_MIN,LEVEL_MAX);
+  return n<=3?Math.max(2,bs-1):n<=7?bs:Math.min(5,bs+1);
+}
+function strengthRestNum(baseRest, lv){
+  const cfg=stageSettings(clamp(lv|0,LEVEL_MIN,LEVEL_MAX));
+  const r=Math.round(((+(baseRest||90))*(cfg.rest/105))/15)*15;
+  return clamp(r,30,300);
+}
+function baseBlockAnywhere(exId){
+  for(const d of Object.keys(P)){ const b=blockFor(d,exId); if(b) return b; }
+  return null;
+}
+function exerciseBasePreset(exId, lv){
+  const raw=baseBlockAnywhere(exId);
+  if(!raw){ const cfg=stageSettings(lv); return {sets:cfg.sets,repLo:cfg.repLo,repHi:cfg.repHi,rest:cfg.rest}; }
+  const reps=strengthRepsText(raw.reps||'8–10', lv);
+  const m=String(reps).match(/^\s*(\d+)(?:\s*[–\-]\s*(\d+))?/);
+  const lo=m?+m[1]:8, hi=m&&m[2]?+m[2]:lo;
+  return {sets:strengthSetsNum(raw.sets,lv),repLo:lo,repHi:Math.max(lo,hi),rest:strengthRestNum(raw.rest,lv)};
+}
 function resolveBlock(dayId,exId){
   const base=blockFor(dayId,exId);
   if(!base) return null;
@@ -1101,7 +1148,8 @@ function resolveBlock(dayId,exId){
   const variant=(isStrength&&!cond)?lvBoundedVariant(base.ex,st.lv):base.ex;
   const block={...base,ex:variant,baseEx:base.ex,note:base.note||'',lvl:st.lv,custom:st.custom||null,customPreset:st.customPreset||'',presetName:st.customPreset||(st.custom?'Custom':''),cond};
   if(cond||!isStrength){ block.sets=1; block.rest=base.rest||(cond?60:45); block.reps=base.reps; }
-  else { block.sets=cfg.sets; block.rest=cfg.rest||0; block.reps=repsText(cfg); }
+  else if(st.custom){ block.sets=cfg.sets; block.rest=cfg.rest||0; block.reps=repsText(cfg); }
+  else { block.sets=strengthSetsNum(base.sets,st.lv); block.rest=strengthRestNum(base.rest,st.lv); block.reps=strengthRepsText(base.reps,st.lv); }
   block.effectiveReps=block.reps;
   return block;
 }
@@ -1180,10 +1228,14 @@ function levelTag(exId){
 }
 function openLevel(id,keep){
   const e=EX[id]||ST[id]; if(!e) return;
-  const st=lvState(id), cfg=st.custom||stageSettings(st.lv);
+  const st=lvState(id);
+  const cur=exerciseBasePreset(id,st.lv);
+  const cfg=st.custom?{...st.custom}:cur;
   const current=variantFor(id,st.lv);
   let timed=false, timedReps='';
-  for(const d of Object.keys(P)){ const raw=rawBlockFor(d,id); if(raw){ timed=isCondBlock(raw); timedReps=raw.reps||''; break; } }
+  const rawBase=baseBlockAnywhere(id);
+  if(rawBase){ timed=isCondBlock(rawBase); timedReps=rawBase.reps||''; }
+  const defReps=rawBase?strengthRepsText(rawBase.reps||'8–10',st.lv):repsText(stageSettings(st.lv));
   openSheet(`<div class="sheet-hd"><div style="min-width:0">
       <div class="kicker">Sets, reps & rest</div>
       <h2 class="disp" style="font-size:34px;margin-top:4px">${esc(e.name)}</h2></div>
@@ -1192,7 +1244,7 @@ function openLevel(id,keep){
     <div class="panel" style="margin-top:16px;padding:16px">
       <div class="between"><div><div class="kicker">${st.custom||st.customPreset?'Custom setup':'Level '+st.lv+' standard'}</div>
       <div class="stage-now">${st.custom||st.customPreset?esc(st.customPreset||'Custom'):('Level '+st.lv+' · '+bandFor(st.lv).name)}</div>
-      <div class="small muted" style="margin-top:5px">${esc((EX[current]||ST[current]||e).name)} · ${cfg.sets} × ${timed?esc(timedReps):repsText(cfg)} · ${cfg.rest}s rest</div></div></div>
+      <div class="small muted" style="margin-top:5px">${esc((EX[current]||ST[current]||e).name)} · ${st.custom?cfg.sets:cur.sets} × ${timed?esc(timedReps):(st.custom?repsText(cfg):esc(defReps))} · ${st.custom?cfg.rest:cur.rest}s rest</div></div></div>
     </div>
     <div class="kicker" style="margin-top:20px">Presets</div>
     <p class="tiny muted" style="margin-top:7px">A preset saves the sets, reps and rest as your Custom setup.</p>
@@ -1251,17 +1303,16 @@ function awardSession(sess,effort){
 }
 function fmtXp(n){ n=Math.round((+n||0)*10)/10; return (Math.abs(n-Math.round(n))<0.05)?String(Math.round(n)):n.toFixed(1); }
 function openLevelInfo(){
-  const L=levelState(), cur=stageSettings(L.n), nxt=L.n<LEVEL_MAX?stageSettings(L.n+1):null;
+  const L=levelState();
   openSheet(`<div class="sheet-hd"><div style="min-width:0">
       <div class="kicker">Your level</div>
       <h2 class="disp" style="font-size:38px;margin-top:4px">Level ${L.n} <span style="font-size:15px;font-family:var(--ui);font-weight:700;color:var(--muted);letter-spacing:0">${esc(bandFor(L.n).name)}</span></h2></div>
     <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="panel" style="margin-top:14px;padding:16px">
-      <div class="kicker">This level runs</div>
-      <div class="small" style="margin-top:7px">${cur.sets} sets · ${repsText(cur)} reps · ${cur.rest}s rest</div>
-      ${nxt?`<div class="kicker" style="margin-top:14px">Level ${L.n+1} runs</div><div class="small" style="margin-top:7px">${nxt.sets} sets · ${repsText(nxt)} reps · ${nxt.rest}s rest</div>`:''}
+      <div class="kicker">Sets, reps and rest</div>
+      <div class="small" style="margin-top:7px">Every movement carries its own numbers — a squat is not written like a curl, and a carry is timed. Your level scales each one around its own range.</div>
     </div>
-    <p class="small muted" style="margin-top:14px">Each movement also has its own arrows on Today under Today's movements if you want it harder or easier than the level picks.</p>
+    <p class="small muted" style="margin-top:14px">Use the arrows beside a movement on Today if you want that single one harder or easier than the level picks.</p>
     <div style="height:10px"></div>`);
 }
 
@@ -1997,7 +2048,8 @@ function readyHTML(k){
             </button>
             ${REORDER
               ? `<div class="move-ctl"><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="-1" aria-label="Move ${esc(e?e.name:'movement')} up" ${i===0?'disabled':''}>↑</button><button class="rungbtn" data-act="order-move" data-base="${b.baseEx}" data-d="1" aria-label="Move ${esc(e?e.name:'movement')} down" ${i===blocks.length-1?'disabled':''}>↓</button></div>`
-              : `<div class="move-ctl"><span class="move-adj" role="group" aria-label="Difficulty for ${esc(e?e.name:'movement')}"><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="-1" aria-label="Easier variation" ${(len<2||curIx<=0)?'disabled':''}>‹</button><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="1" aria-label="Harder variation" ${(len<2||curIx>=len-1)?'disabled':''}>›</button></span><span class="moveset">${b.sets} × ${esc(b.reps)}</span></div>`}
+              : `<span class="move-adj" role="group" aria-label="Difficulty for ${esc(e?e.name:'movement')}"><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="-1" aria-label="Easier variation" ${(len<2||curIx<=0)?'disabled':''}>‹</button><button class="rungbtn" data-act="ex-rung" data-base="${b.baseEx}" data-d="1" aria-label="Harder variation" ${(len<2||curIx>=len-1)?'disabled':''}>›</button></span>`}
+            <span class="moveset">${b.sets} × ${esc(b.reps)}</span>
           </div>
         </div>`;}).join('')}
     </div>
@@ -2718,20 +2770,54 @@ function closeEquipInfo(){
 function openEquipInfo(key,label){
   closeEquipInfo();
   const art=EQUIP_ART[key]||EQUIP_ART._generic;
+  const ph=EQUIP_PHOTO[key];
   const d=document.createElement('div'); d.id='equipPop'; d.className='eqpop';
   d.innerHTML=`<div class="eqpop-scrim"></div>
     <div class="eqpop-card" role="dialog" aria-modal="true" aria-label="${esc(label)}">
       <button type="button" class="eqpop-x" aria-label="Close">×</button>
-      <div class="eqpop-art">${art}</div>
+      <div class="eqpop-art">${ph?`<img class="eqpop-img" src="${ph.src}" alt="${esc(label)} equipment" loading="eager">`:art}</div>
       <div class="eqpop-name">${esc(label)}</div>
       <div class="eqpop-hint">Tap anywhere to close</div>
+      ${ph?`<a class="eqpop-cred" href="${ph.page}" target="_blank" rel="noopener">Photo · Wikimedia Commons</a>`:''}
     </div>`;
+  const img=d.querySelector('.eqpop-img');
+  if(img) img.addEventListener('error',()=>{ d.querySelector('.eqpop-art').innerHTML=art; const cr=d.querySelector('.eqpop-cred'); if(cr) cr.remove(); });
   d.addEventListener('click',ev=>{ ev.preventDefault(); closeEquipInfo(); });
   d._key=ev=>{ if(ev.key==='Escape') closeEquipInfo(); };
   document.addEventListener('keydown',d._key);
   document.body.appendChild(d);
 }
 
+const EQUIP_PHOTO={
+  'dumbbell':{src:'equip/dumbbell.jpg',page:"https://commons.wikimedia.org/wiki/File%3AChrome_dumbbells.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'barbell':{src:'equip/barbell.jpg',page:"https://commons.wikimedia.org/wiki/File%3AOlympic_barbell.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'ez-bar':{src:'equip/ez-bar.jpg',page:"https://commons.wikimedia.org/wiki/File%3ACurl_Bar_weight.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'bench':{src:'equip/bench.jpg',page:"https://commons.wikimedia.org/wiki/File%3ATwo_weight_training_benches.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'rack':{src:'equip/rack.jpg',page:"https://commons.wikimedia.org/wiki/File%3APower_Rack.JPG",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'kettlebell':{src:'equip/kettlebell.jpg',page:"https://commons.wikimedia.org/wiki/File%3A3_kettlebells.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'band':{src:'equip/band.jpg',page:"https://commons.wikimedia.org/wiki/File%3AResistance_tube.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'plates':{src:'equip/plates.jpg',page:"https://commons.wikimedia.org/wiki/File%3A1_BUR_Bk.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'leg-press':{src:'equip/leg-press.jpg',page:"https://commons.wikimedia.org/wiki/File%3ALeg_Press_Machine.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'hack-squat':{src:'equip/hack-squat.jpg',page:"https://commons.wikimedia.org/wiki/File%3AHackSquatMachineExercise.JPG",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'leg-ext':{src:'equip/leg-ext.jpg',page:"https://commons.wikimedia.org/wiki/File%3ALeg_Extension.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'leg-curl':{src:'equip/leg-curl.jpg',page:"https://commons.wikimedia.org/wiki/File%3ALyingLegCurlMachineExercise.JPG",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'calf-machine':{src:'equip/calf-machine.jpg',page:"https://commons.wikimedia.org/wiki/File%3ASeatedCalfRaiseMachineExercise.JPG",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'chest-press':{src:'equip/chest-press.jpg',page:"https://commons.wikimedia.org/wiki/File%3AOutdoor_seated_press_machine.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'pec-deck':{src:'equip/pec-deck.jpg',page:"https://commons.wikimedia.org/wiki/File%3APec_deck_Fly.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'shoulder-machine':{src:'equip/shoulder-machine.jpg',page:"https://commons.wikimedia.org/wiki/File%3ABench_press_Machine.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'preacher':{src:'equip/preacher.jpg',page:"https://commons.wikimedia.org/wiki/File%3APreacherBenchBicepsCurl.JPG",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'hip-machine':{src:'equip/hip-machine.jpg',page:"https://commons.wikimedia.org/wiki/File%3AHip_abductor_machine.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'cable':{src:'equip/cable.jpg',page:"https://commons.wikimedia.org/wiki/File%3AFunctional_Trainer_Exercise_Machine_at_Gym.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'pullup':{src:'equip/pullup.jpg',page:"https://commons.wikimedia.org/wiki/File%3APull-up_bar.JPG",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'plyo':{src:'equip/plyo.jpg',page:"https://commons.wikimedia.org/wiki/File%3AGeorge_Kotsimpos_setting_up_medicine_balls_on_a_plyometric_box.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'treadmill':{src:'equip/treadmill.jpg',page:"https://commons.wikimedia.org/wiki/File%3ATreadmill_from_Viking_Sport%2C_front.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'rower':{src:'equip/rower.jpg',page:"https://commons.wikimedia.org/wiki/File%3AWaterrower.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'assault-bike':{src:'equip/assault-bike.jpg',page:"https://commons.wikimedia.org/wiki/File%3ASchwinn_Airdyne.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'sled':{src:'equip/sled.jpg',page:"https://commons.wikimedia.org/wiki/File%3ASpace_Launch_Delta_30_Warrior_Challenge_%287228734%29.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'ropes':{src:'equip/ropes.jpg',page:"https://commons.wikimedia.org/wiki/File%3AMCIPAC_Marines_and_sailors_compete_against_each_other_in_the_Pacific_Iron_Challenge_%288840700%29.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  'ab-wheel':{src:'equip/ab-wheel.jpg',page:"https://commons.wikimedia.org/wiki/File%3A2026-05-13_AB_Roller_HS-W145AM_schwarz-grau_HOF8956_RAW-Export.png",lic:'Creative Commons Attribution-Share Alike 4.0'},
+  't-bar':{src:'equip/t-bar.jpg',page:"https://commons.wikimedia.org/wiki/File%3ALandmine_Bent-Over_Rows.jpg",lic:'Creative Commons Attribution-Share Alike 4.0'}
+};
 /* ---------------- render ---------------- */
 const ROUTES=['today','library','progress','you'];
 function route(){
@@ -2888,7 +2974,7 @@ document.addEventListener('click',ev=>{
     case 'lv-custom-step': {
       const exId=el.dataset.ex, f=el.dataset.f, sign=el.dataset.d==='-'?-1:1, step=+el.dataset.step||1;
       const st=lvState(exId);
-      const cfg=st.custom?{...st.custom}:{...stageSettings(st.lv)};
+      const cfg=st.custom?{...st.custom}:exerciseBasePreset(exId,st.lv);
       cfg[f]=clamp(Math.round((+cfg[f]||0)+sign*step),f==='sets'?1:f==='rest'?0:1,f==='sets'?8:f==='rest'?300:60);
       if(cfg.repHi<cfg.repLo) cfg.repHi=cfg.repLo;
       S.levels[exId]=Object.assign({},S.levels[exId]||{});
