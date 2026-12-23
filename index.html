@@ -4317,6 +4317,7 @@ function clearUndoSnapshot(){ try{ localStorage.removeItem(UNDO_KEY); }catch(e){
 function applyRestoredState(state,reason){
   snapshotBeforeRestore(reason);
   S=normalize(state);
+  S.meta=Object.assign({lastSeenVersion:APP_VERSION},S.meta||{},{lastSeenVersion:APP_VERSION});
   try{ applyCustomProg(); }catch(e){}
   save();
   return S;
