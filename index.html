@@ -825,6 +825,9 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 .rxlab{display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.08;gap:1px}
 .rxlab b{font:inherit;font-weight:800}
 .rxlab small{font-family:var(--ui);font-size:8.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);line-height:1}
+
+[hidden]{display:none!important}
+#addMovList .listrow[disabled]{cursor:default}
 </style>
 </head>
 <body>
@@ -1964,6 +1967,56 @@ function autoPickMovement(dayId){
   let cands=main.focus.length?main.focus:main.core;
   cands.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
   return cands.length?cands[0].id:null;
+}
+function openAddMovementSheet(dayId){
+  const day=P[dayId]||{};
+  const blocks=blocksForDay(dayId);
+  const used=new Set(); blocks.forEach(b=>{ used.add(b.baseEx); used.add(b.ex); });
+  const pick=autoPickMovement(dayId);
+  const pickEx=pick?(EX[defaultVariantFor(dayId,pick,levelOf())]||EX[pick]||{name:pick}):null;
+  const lifts=(D.exercises||[]).filter(e=>!isBlocked(e.id)).slice().sort((a,b)=>(used.has(a.id)-used.has(b.id))||a.name.localeCompare(b.name));
+  const rows=lifts.map(e=>{
+    const inUse=used.has(e.id);
+    const eq=e.equipment&&e.equipment!=='None'?e.equipment:'Bodyweight';
+    const sub=[(e.primary||[]).slice(0,2).join(' · '),eq,inUse?'already in today\'s plan':''].filter(Boolean).join(' · ');
+    const searchable=[e.name,(e.groups||[]).join(' '),(e.primary||[]).join(' '),(e.equipment||''),inUse?'already in plan':''].join(' ').toLowerCase();
+    return `<button type="button" class="listrow" data-add-row data-act="add-movement-pick" data-ex="${esc(e.id)}" data-search="${esc(searchable)}" ${inUse?'disabled style="opacity:.42"':''}>
+      <div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${esc(sub)}</div></div>
+      <span class="chev">${inUse?'✓':'+'}</span></button>`;
+  }).join('');
+  openSheet(`<div class="sheet-hd"><div style="min-width:0"><div class="kicker">${esc(day.title||'Today')}</div>
+      <h2 class="disp" style="font-size:32px;margin-top:4px">Add a movement</h2></div>
+    <button class="xbtn" data-act="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <button type="button" class="listrow" data-act="add-movement-auto" style="margin-top:12px;text-align:left">
+      <div style="min-width:0"><div class="nm">Auto-pick for this day</div>
+      <div class="sub">${pick?`Suggestion: ${esc(pickEx.name)}`:'Nothing left to suggest — pick one from the list below.'}</div></div>
+      <span class="chip chip--sm">Auto</span></button>
+    <div class="search" style="margin-top:12px">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex:0 0 auto"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="addMovQ" type="search" aria-label="Search lifts to add" placeholder="Search lifts by name or muscle" autocomplete="off">
+    </div>
+    <div class="between" style="margin-top:10px"><span class="tiny muted" id="addMovCount">${lifts.length} lifts</span><span class="tiny muted">Tap one to add it</span></div>
+    <div id="addMovList" style="margin-top:4px">${rows}</div>
+    <div class="empty" id="addMovEmpty" hidden>No lifts match that search.</div>
+    <div style="height:10px"></div>`);
+}
+function addMovementToDay(dayId,exId){
+  const e=EX[exId]; if(!e||!P[dayId]) return false;
+  if(isBlocked(exId)){ toast('That movement needs equipment that is switched off.'); return false; }
+  const cur=blocksForDay(dayId);
+  if(cur.some(b=>b.baseEx===exId||b.ex===exId)){ toast(e.name+' is already in today\'s plan.'); return false; }
+  const rx=rxFor(exId,levelOf());
+  S.added=S.added||{}; (S.added[dayId]=S.added[dayId]||[]).push({ex:exId,sets:rx.sets,reps:rx.reps,rest:rx.rest,note:''});
+  save();
+  const nb=blocksForDay(dayId).find(b=>b.baseEx===exId);
+  closeSheet(); render(); buzz(10);
+  toast('Added '+((EX[nb?nb.ex:exId]||e).name)+'.');
+  return true;
+}
+function addMovementAuto(dayId){
+  const pick=autoPickMovement(dayId);
+  if(!pick){ toast('No more movements left to add for this day.'); return; }
+  addMovementToDay(dayId,pick);
 }
 function movesetHTML(b,rec){
   if(b.cond||rec) return `<span class="moveset moveset--plain">${esc(b.reps)}</span>`;
@@ -3213,13 +3266,19 @@ document.addEventListener('click',ev=>{
     case 'add-movement': {
       const dayId=(S.sessions[k]&&S.sessions[k].dayId)||dayForDate(k);
       if(!dayId){ toast('Rest day — nothing to add.'); break; }
-      const pick=autoPickMovement(dayId);
-      if(!pick){ toast('No more movements left to add for this day.'); break; }
-      const rx=rxFor(pick,levelOf());
-      S.added=S.added||{}; (S.added[dayId]=S.added[dayId]||[]).push({ex:pick,sets:rx.sets,reps:rx.reps,rest:rx.rest,note:''});
-      save(); render(); buzz(10);
-      const nb=blocksForDay(dayId).find(b=>b.baseEx===pick);
-      toast('Added '+((EX[nb?nb.ex:pick]||EX[pick]||{name:pick}).name)+'.');
+      openAddMovementSheet(dayId);
+      break;
+    }
+    case 'add-movement-auto': {
+      const dayId=(S.sessions[k]&&S.sessions[k].dayId)||dayForDate(k);
+      if(!dayId){ toast('Rest day — nothing to add.'); break; }
+      addMovementAuto(dayId);
+      break;
+    }
+    case 'add-movement-pick': {
+      const dayId=(S.sessions[k]&&S.sessions[k].dayId)||dayForDate(k);
+      if(!dayId){ toast('Rest day — nothing to add.'); break; }
+      addMovementToDay(dayId,el.dataset.ex);
       break;
     }
     case 'remove-movement': {
@@ -3576,6 +3635,14 @@ document.addEventListener('input',ev=>{
     const numeric=(el.getAttribute('inputmode')||'numeric')!=='text';
     d[el.dataset.f]=numeric?el.value.replace(/[^0-9.]/g,''):el.value.slice(0,40);
     save();
+  }
+  if(el.id==='addMovQ'){
+    const q=(el.value||'').trim().toLowerCase();
+    const rows=document.querySelectorAll('#addMovList [data-add-row]');
+    let shown=0;
+    rows.forEach(r=>{ const hit=!q||(r.dataset.search||'').indexOf(q)>=0; r.hidden=!hit; if(hit) shown++; });
+    const emp=$('addMovEmpty'); if(emp) emp.hidden=shown>0;
+    const cnt=$('addMovCount'); if(cnt) cnt.textContent=q?(shown+' of '+rows.length+' lifts'):(rows.length+' lifts');
   }
   if(el.id==='libQ'){ LIB.q=el.value; paintLib(); }
   if(S&&S.top){
