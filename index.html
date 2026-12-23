@@ -2177,7 +2177,7 @@ function qCanNext(q){
 }
 function qHTML(){
   const q=QS||newQuestionnaire(false), steps=qSteps(q), step=q.step, id=qStepId(q), total=steps.length;
-  const qno=id==='mode'?'Setup':`Question ${step+1} of ${total}`;
+  const qno=id==='mode'?'Setup':(id==='expert'?'Expert mode':`Question ${step+1} of ${total}`);
   let body='';
   if(id==='mode'){
     body=`<div class="kicker">${qno}</div>
@@ -2193,7 +2193,7 @@ function qHTML(){
         <div class="listrow"><div><div class="nm">2 · Build each day</div><div class="sub">Choose every movement from the library — search by name or muscle.</div></div></div>
         <div class="listrow" style="border-bottom:0"><div><div class="nm">3 · Set the numbers</div><div class="sub">Sets, reps and rest for every movement, exactly as you want them.</div></div></div>
       </div>
-      <p class="tiny muted" style="margin-top:12px">Expert mode is a clean slate: no automatically built routine, no Level scaling, and no beginner tips or tour. Your numbers stay exactly as you set them unless you change them.</p>`;
+      <p class="tiny muted" style="margin-top:12px">Expert mode is a clean slate: no automatically built routine, no automatic adjustments, and no beginner tips or tour. Your numbers stay exactly as you set them unless you change them.</p>`;
   } else if(id==='goal'){
     body=`<div class="kicker">${qno}</div>
       <h1 class="disp" style="font-size:clamp(32px,9.5vw,44px);margin-top:8px">What are you after?</h1>
@@ -2341,7 +2341,7 @@ function builderHTML(){
       <h1 class="disp" style="font-size:clamp(30px,9vw,40px);margin-top:8px">Build ${esc(WEEKDAY_LONG[wd])}</h1>
       <p class="small muted" style="margin-top:8px">Name the day, add movements from the library, then set the numbers for each one.</p>
       <label class="bldtitle"><span>Day name</span><input id="bldDayTitle" type="text" maxlength="28" value="${esc(d.title||('Day '+step))}" placeholder="Day ${step}" data-wd="${wd}" autocomplete="off"></label>
-      <div class="between" style="margin-top:16px"><div class="kicker">Movements</div><button type="button" class="chip chip--sm" data-act="bld-open-pick">+ Add movement</button></div>
+      <div class="between" style="margin-top:16px"><div class="kicker">Movements</div>${d.blocks.length?`<button type="button" class="chip chip--sm" data-act="bld-open-pick">+ Add movement</button>`:''}</div>
       ${d.blocks.length?`<div class="bldlist">${d.blocks.map((b,i)=>{const e=EX[b.ex]||{name:b.ex};return `<div class="bldmove" data-ex="${esc(b.ex)}">
           <div class="bldtop"><div class="nm">${pad2(i+1)} · ${esc(e.name)}</div>
             <div class="bldctls">
@@ -2368,7 +2368,7 @@ function builderHTML(){
         <button type="button" class="btn" data-act="bld-units" data-u="lb" aria-pressed="${B.units!=='kg'}">LB</button>
         <button type="button" class="btn" data-act="bld-units" data-u="kg" aria-pressed="${B.units==='kg'}">KG</button>
       </div>
-      <p class="tiny muted" style="margin-top:14px">Expert mode is a clean slate: no automatically built routine, no Level scaling and no beginner tips. Your numbers stay exactly as entered unless you edit them here.</p>`;
+      <p class="tiny muted" style="margin-top:14px">Expert mode is a clean slate: no automatically built routine, no automatic adjustments and no beginner tips. Your numbers stay exactly as entered unless you edit them here.</p>`;
   }
   const canNext=step===0?(N>0):(step<=N?!!(bldCurDay()&&bldCurDay().blocks.length):true);
   const last=step>=total-1;
@@ -2553,7 +2553,7 @@ function readyHTML(k){
       <div class="kicker">Today · ${S.plan&&S.plan.minutes?esc(minutesText(S.plan.minutes)):esc(d.duration)}</div>
       <h1>${esc(d.title)}</h1>
       <div class="station-meta">
-        <span class="tag">${blocks.length} movements</span>
+        <span class="tag">${blocks.length} ${blocks.length===1?'movement':'movements'}</span>
         <span class="tag ${d.kind==='strength'?'tag--sig':''}">${d.kind==='strength'?'Strength':'Recovery'}</span>
         ${S.mode==='expert'?`<span class="tag">Expert</span>`:`<button class="tag" data-act="level-info" style="cursor:pointer">Level ${levelOf()} ›</button>`}
       </div>
@@ -2569,7 +2569,7 @@ function readyHTML(k){
       <div class="head"><h2>Today's movements</h2>
         <div class="move-tools">
           ${removedN?`<button class="tiny muted" data-act="restore-removed" style="text-decoration:underline">Restore</button>`:''}
-          <button class="chip chip--sm" data-act="add-movement" aria-label="Add another movement">+ Add</button>
+          ${S.mode==='expert'?'':`<button class="chip chip--sm" data-act="add-movement" aria-label="Add another movement">+ Add</button>`}
           <button class="chip chip--sm${REORDER?' is-on':''}" data-act="reorder-toggle" aria-pressed="${REORDER}">${REORDER?'Done':'Reorder'}</button>
         </div>
       </div>
