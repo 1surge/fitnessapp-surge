@@ -18,7 +18,7 @@
 <meta name="twitter:description" content="SURGE is a training log for the gym. It shows today's session, with video for each lift, and logging that works one-handed.">
 <link rel="apple-touch-icon" href="assets-v2/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230A0A0C'/%3E%3Cpath d='M12 46L32 18l20 28' stroke='%23FF5A1F' stroke-width='6' fill='none'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="assets-v2/surge-favicon.svg">
 <link rel="stylesheet" href="assets-v2/fonts/fonts.css">
 <title>SURGE — Training Log</title>
 <style>
@@ -44,8 +44,8 @@
   --r:3px;
   --pad:18px;
   --tabh:64px;
-  --disp:'Barlow Condensed','Arial Narrow',Impact,system-ui,sans-serif;
-  --ui:'Manrope',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  --disp:'Saira Condensed','Arial Narrow',Impact,system-ui,sans-serif;
+  --ui:'Saira',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
   --ease:cubic-bezier(.22,.9,.24,1);
   --safe-b:env(safe-area-inset-bottom,0px);
   --safe-t:env(safe-area-inset-top,0px);
@@ -143,7 +143,14 @@ body.hasdock #view{padding-bottom:calc(var(--tabh) + var(--safe-b) + 232px)}
   border-bottom:1px solid var(--line);
 }
 .wordmark{font-family:var(--disp);font-weight:900;font-size:21px;letter-spacing:.14em;text-transform:uppercase}
+
 .wordmark i{color:var(--signal);font-style:normal}
+.svg-defs{position:absolute;width:0;height:0;overflow:hidden}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{width:44px;height:44px;flex:0 0 auto;display:block;color:var(--logo-ink);background:var(--logo-bg);border-radius:10px;box-sizing:border-box}
+.brand-mark--lg{width:86px;height:86px;border-radius:var(--rad-md)}
+.brand .wordmark{line-height:1}
+.deskgate-in .brand{margin-bottom:2px}
 
 /* ---------- the lane ---------- */
 .lane{
@@ -249,7 +256,7 @@ button.tag{padding:8px 10px}
   position:fixed;left:0;right:0;bottom:calc(var(--tabh) + var(--safe-b));z-index:45;
   display:none;padding:9px var(--pad) 10px;
   background:var(--panel);border-top:1px solid var(--line2);
-  box-shadow:0 -22px 34px -26px #000;
+  box-shadow:var(--shadow-up);
 }
 .dock.on{display:block}
 .dock-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -353,7 +360,7 @@ button.tag{padding:8px 10px}
 .prrow .val{font-family:var(--disp);font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}
 
 /* ---------- sheet ---------- */
-.scrim{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .26s var(--ease);z-index:60;cursor:pointer}
+.scrim{position:fixed;inset:0;background:var(--scrim);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .26s var(--ease);z-index:60;cursor:pointer}
 .scrim.on{opacity:1;pointer-events:auto}
 .sheet{
   position:fixed;left:0;right:0;bottom:0;z-index:70;
@@ -463,7 +470,7 @@ textarea.topfield{resize:vertical;min-height:76px}
 .topfield::placeholder{color:var(--muted)}
 
 /* ---------- rest timer done prompt ---------- */
-.restdone{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + var(--safe-b) + var(--dockh,0px) + 20px);z-index:46;display:flex;align-items:center;gap:10px;background:var(--signal);color:var(--signal-ink);padding:10px 10px 10px 14px;border-radius:2px;max-width:calc(100vw - 20px);box-shadow:0 12px 34px -14px #000;animation:rdin .3s var(--ease) both}
+.restdone{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + var(--safe-b) + var(--dockh,0px) + 20px);z-index:46;display:flex;align-items:center;gap:10px;background:var(--signal);color:var(--signal-ink);padding:10px 10px 10px 14px;border-radius:2px;max-width:calc(100vw - 20px);box-shadow:var(--shadow-float);animation:rdin .3s var(--ease) both}
 @keyframes rdin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 .restdone .rd-dot{width:8px;height:8px;border-radius:50%;background:var(--signal-ink);flex:0 0 auto;animation:blip 1s infinite}
 .restdone .rd-txt{display:flex;flex-direction:column;line-height:1.2;min-width:0}
@@ -505,8 +512,8 @@ textarea.topfield{resize:vertical;min-height:76px}
 /* =====================================================================
    DESIGN LAYER 2 — cards, spacing, disclosure, skeletons, tour
    ===================================================================== */
-:root{--ink:#08080B;--floor:#0D0D12;--panel:#121217;--panel2:#191922;--line:#1F1F29;--line2:#2E2E3A;--r:12px}
-html[data-theme="light"]{--ink:#F1EEE6;--floor:#E7E2D6;--panel:#FCFAF5;--panel2:#F2EEE5;--line:#E2DCCF;--line2:#CEC7B6}
+:root{--ink:#08080B;--floor:#0D0D12;--panel:#121217;--panel2:#191922;--line:#1F1F29;--line2:#2E2E3A;--r:12px;--shadow-up:0 -22px 34px -26px rgba(0,0,0,.72);--shadow-float:0 12px 34px -14px rgba(0,0,0,.62);--shadow-card:0 24px 60px -20px rgba(0,0,0,.7);--scrim:rgba(0,0,0,.62);--scrim-soft:rgba(0,0,0,.55);--scrim-strong:rgba(0,0,0,.66);--sheen:rgba(255,255,255,.045);--logo-bg:var(--ink);--logo-ink:var(--chalk)}
+html[data-theme="light"]{--ink:#F1EEE6;--floor:#E7E2D6;--panel:#FCFAF5;--panel2:#F2EEE5;--line:#E2DCCF;--line2:#CEC7B6;--shadow-up:0 -18px 28px -24px rgba(74,60,34,.22);--shadow-float:0 10px 28px -14px rgba(74,60,34,.22);--shadow-card:0 20px 44px -22px rgba(74,60,34,.3);--scrim:rgba(30,26,17,.36);--scrim-soft:rgba(30,26,17,.3);--scrim-strong:rgba(30,26,17,.4);--sheen:rgba(20,20,15,.05);--logo-bg:var(--panel);--logo-ink:var(--chalk)}
 body{background:radial-gradient(120% 60% at 50% -10%, color-mix(in srgb,var(--panel2) 70%,transparent), transparent 62%), var(--ink)}
 #view{padding:0 0 calc(var(--tabh) + var(--safe-b) + 28px)}
 body.hasdock #view,body.hasdock.dockmini #view{padding-bottom:calc(var(--tabh) + var(--safe-b) + var(--dockh,0px) + 28px)}
@@ -587,8 +594,8 @@ button.tag{padding:8px 11px}
 
 /* app tour */
 .tour{position:fixed;inset:0;z-index:600}
-.tour-hole{position:fixed;border:2px solid var(--signal);border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.66);pointer-events:none;transition:left .25s var(--ease),top .25s var(--ease),width .25s var(--ease),height .25s var(--ease)}
-.tour-card{position:fixed;z-index:601;background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:16px;box-shadow:0 24px 60px -20px #000}
+.tour-hole{position:fixed;border:2px solid var(--signal);border-radius:14px;box-shadow:0 0 0 9999px var(--scrim-strong);pointer-events:none;transition:left .25s var(--ease),top .25s var(--ease),width .25s var(--ease),height .25s var(--ease)}
+.tour-card{position:fixed;z-index:601;background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:16px;box-shadow:var(--shadow-card)}
 .tour-step{font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--signal)}
 .tour-title{display:block;font-family:var(--disp);font-weight:900;text-transform:uppercase;font-size:24px;line-height:.95;margin-top:6px;letter-spacing:.01em}
 .tour-text{font-size:13px;line-height:1.5;color:var(--muted);margin-top:8px}
@@ -721,7 +728,7 @@ body.inq #dock{display:none!important}
 .srcrow .sub{margin-top:3px}
 
 /* ---------- spacing audit: one metric per role ---------- */
-.weekbar{padding:calc(var(--safe-t) + 12px) var(--pad) 10px}
+.weekbar{padding:10px var(--pad) 10px}
 .weekrail{gap:5px;align-items:stretch}
 .wtick{flex:1;min-width:0;min-height:58px;position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:4px;padding:2px 0 0;cursor:pointer;text-align:center}
 .wtick b{display:block;width:100%;height:4px;border-radius:2px;background:var(--line2);transition:background .2s var(--ease),height .2s var(--ease)}
@@ -799,8 +806,8 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 .equip-info{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer;flex:0 0 auto;padding:0}
 .equip-info:active{color:var(--signal);border-color:var(--signal)}
 .eqpop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px}
-.eqpop-scrim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
-.eqpop-card{position:relative;width:min(300px,100%);background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:22px 18px 14px;text-align:center;color:var(--chalk);box-shadow:0 24px 60px -20px #000;animation:whlIn .2s var(--ease) both}
+.eqpop-scrim{position:absolute;inset:0;background:var(--scrim-soft)}
+.eqpop-card{position:relative;width:min(300px,100%);background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:22px 18px 14px;text-align:center;color:var(--chalk);box-shadow:var(--shadow-card);animation:whlIn .2s var(--ease) both}
 .eqpop-art{color:var(--chalk)}
 .eqpop-art svg{width:190px;height:127px;display:block;margin:0 auto}
 .eqpop-name{font-family:var(--disp);font-weight:900;font-size:23px;text-transform:uppercase;letter-spacing:.04em;margin-top:8px}
@@ -853,7 +860,7 @@ button.tag{padding:0 11px;min-height:30px;cursor:pointer}
 .bldempty{padding:20px 16px;text-align:center;margin-top:12px}
 .bldempty .nm{font-weight:800;font-size:15px}
 .bldempty .sub{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.45}
-.bldpick.bld-added{background:rgba(255,255,255,.045)}
+.bldpick.bld-added{background:var(--sheen)}
 .bldpick.bld-added .chev{color:var(--signal)}
 /* Expert mode drops the beginner captions (sets x reps) — expert lifters read 3 x 8-10 as-is */
 body.expert .ms-cap{display:none}
@@ -862,6 +869,7 @@ body.expert .rxlab small{display:none}
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to content</a>
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs><symbol id="surge-mark" viewBox="0 0 1500 1500"><g fill="currentColor"><path d="M 204.999973 145.000039 L 1795.00011 145.000039 C 1796.963652 145.000039 1798.927194 145.093789 1800.880319 145.286498 C 1802.838652 145.479206 1804.776153 145.770873 1806.703236 146.151081 C 1808.63032 146.536498 1810.53657 147.015664 1812.416778 147.583373 C 1814.296987 148.156289 1816.145945 148.817748 1817.958445 149.567748 C 1819.776154 150.317748 1821.552196 151.15629 1823.281363 152.083373 C 1825.015738 153.010457 1826.69803 154.020873 1828.333446 155.109415 C 1829.968863 156.203165 1831.546988 157.37504 1833.062613 158.619832 C 1834.583447 159.864624 1836.036572 161.182332 1837.427197 162.572957 C 1838.817822 163.963582 1840.135531 165.416708 1841.380322 166.937541 C 1842.625114 168.453166 1843.796989 170.031291 1844.885531 171.666708 C 1845.979281 173.302125 1846.989698 174.984417 1847.916781 176.718792 C 1848.843865 178.447959 1849.682407 180.224001 1850.432407 182.036501 C 1851.182407 183.854209 1851.843865 185.703168 1852.416782 187.583376 C 1852.98449 189.463585 1853.463657 191.369835 1853.849074 193.296918 C 1854.229282 195.224002 1854.520949 197.161502 1854.713657 199.119835 C 1854.901157 201.072961 1855.000115 203.036502 1855.000115 205.000044 L 1855.000115 1795.000181 C 1855.000115 1796.963723 1854.901157 1798.927265 1854.708449 1800.88039 C 1854.520949 1802.838724 1854.229282 1804.776224 1853.849074 1806.703307 C 1853.463657 1808.630391 1852.98449 1810.536641 1852.416782 1812.416849 C 1851.843865 1814.297058 1851.182407 1816.146016 1850.432407 1817.958517 C 1849.682407 1819.776225 1848.843865 1821.552267 1847.916781 1823.281434 C 1846.989698 1825.015809 1845.979281 1826.698101 1844.885531 1828.333517 C 1843.796989 1829.968934 1842.625114 1831.541851 1841.380322 1833.062685 C 1840.135531 1834.583518 1838.817822 1836.036643 1837.427197 1837.427268 C 1836.036572 1838.817893 1834.583447 1840.135602 1833.062613 1841.380394 C 1831.546988 1842.625185 1829.968863 1843.79706 1828.333446 1844.885602 C 1826.69803 1845.979352 1825.015738 1846.989769 1823.281363 1847.916853 C 1821.552196 1848.843936 1819.776154 1849.682478 1817.958445 1850.432478 C 1816.145945 1851.182478 1814.296987 1851.843936 1812.416778 1852.416853 C 1810.53657 1852.984561 1808.63032 1853.463728 1806.703236 1853.849145 C 1804.776153 1854.229353 1802.838652 1854.515811 1800.880319 1854.70852 C 1798.927194 1854.901228 1796.963652 1855.000186 1795.00011 1855.000186 L 204.999973 1855.000186 C 203.036431 1855.000186 201.07289 1854.901228 199.119764 1854.70852 C 197.161431 1854.515811 195.223931 1854.229353 193.296847 1853.849145 C 191.369764 1853.463728 189.463514 1852.984561 187.583305 1852.416853 C 185.703097 1851.843936 183.854138 1851.182478 182.03643 1850.432478 C 180.223929 1849.682478 178.447888 1848.843936 176.718721 1847.916853 C 174.984346 1846.989769 173.302054 1845.979352 171.666637 1844.885602 C 170.03122 1843.79706 168.453095 1842.625185 166.93747 1841.380394 C 165.416636 1840.135602 163.963511 1838.817893 162.572886 1837.427268 C 161.182261 1836.036643 159.864553 1834.583518 158.619761 1833.062685 C 157.374969 1831.541851 156.203094 1829.968934 155.109344 1828.333517 C 154.020802 1826.698101 153.010385 1825.015809 152.083302 1823.281434 C 151.156219 1821.552267 150.317677 1819.776225 149.567677 1817.958517 C 148.817677 1816.146016 148.156218 1814.297058 147.583302 1812.416849 C 147.015593 1810.536641 146.536426 1808.630391 146.15101 1806.703307 C 145.770801 1804.776224 145.479135 1802.838724 145.286426 1800.88039 C 145.093718 1798.927265 144.999968 1796.963723 144.999968 1795.000181 L 144.999968 205.000044 C 144.999968 203.036502 145.093718 201.072961 145.286426 199.119835 C 145.479135 197.161502 145.770801 195.224002 146.15101 193.296918 C 146.536426 191.369835 147.015593 189.463585 147.583302 187.583376 C 148.156218 185.703168 148.817677 183.854209 149.567677 182.036501 C 150.317677 180.224001 151.156219 178.447959 152.083302 176.718792 C 153.010385 174.984417 154.020802 173.302125 155.109344 171.666708 C 156.203094 170.031291 157.374969 168.453166 158.619761 166.937541 C 159.864553 165.416708 161.182261 163.963582 162.572886 162.572957 C 163.963511 161.182332 165.416636 159.864624 166.93747 158.619832 C 168.453095 157.37504 170.03122 156.203165 171.666637 155.109415 C 173.302054 154.020873 174.984346 153.010457 176.718721 152.083373 C 178.447888 151.15629 180.223929 150.317748 182.03643 149.567748 C 183.854138 148.817748 185.703097 148.156289 187.583305 147.583373 C 189.463514 147.015664 191.369764 146.536498 193.296847 146.151081 C 195.223931 145.770873 197.161431 145.479206 199.119764 145.286498 C 201.07289 145.093789 203.036431 145.000039 204.999973 145.000039 Z M 204.999973 145.000039 " transform="matrix(0.75 0 0 0.75 0 0)" fill="none" stroke="currentColor" stroke-width="23.25" stroke-linejoin="round" stroke-linecap="round"/><path d="M 88.46875 3.203125 C 77.257812 3.203125 65.050781 2.597656 51.84375 1.390625 C 38.632812 0.191406 26.957031 -1.472656 16.8125 -3.609375 L 16.8125 -48.4375 C 44.03125 -46.300781 62.84375 -45.234375 73.25 -45.234375 C 82.59375 -45.234375 89.664062 -45.765625 94.46875 -46.828125 C 99.269531 -47.898438 102.875 -49.769531 105.28125 -52.4375 C 107.414062 -54.570312 108.816406 -57.570312 109.484375 -61.4375 C 110.148438 -65.3125 110.484375 -70.851562 110.484375 -78.0625 C 110.484375 -87.9375 109.945312 -94.941406 108.875 -99.078125 C 107.8125 -103.210938 105.613281 -106.28125 102.28125 -108.28125 C 98.945312 -110.28125 93.140625 -112.082031 84.859375 -113.6875 L 47.234375 -120.5 C 33.890625 -122.894531 24.679688 -130.226562 19.609375 -142.5 C 14.546875 -154.78125 12.015625 -172.53125 12.015625 -195.75 C 12.015625 -218.4375 15.28125 -235.785156 21.8125 -247.796875 C 28.351562 -259.804688 37.359375 -267.945312 48.828125 -272.21875 C 60.304688 -276.488281 74.851562 -278.625 92.46875 -278.625 C 104.75 -278.625 116.554688 -277.820312 127.890625 -276.21875 C 139.234375 -274.613281 148.507812 -273.007812 155.71875 -271.40625 L 155.71875 -226.578125 C 141.3125 -228.972656 125.164062 -230.171875 107.28125 -230.171875 C 97.675781 -230.171875 90.269531 -229.769531 85.0625 -228.96875 C 79.863281 -228.175781 76.0625 -226.710938 73.65625 -224.578125 C 70.71875 -222.441406 68.847656 -219.367188 68.046875 -215.359375 C 67.253906 -211.359375 66.859375 -205.488281 66.859375 -197.75 C 66.859375 -189.476562 67.320312 -183.472656 68.25 -179.734375 C 69.1875 -176.003906 70.851562 -173.335938 73.25 -171.734375 C 75.65625 -170.128906 79.796875 -168.796875 85.671875 -167.734375 L 120.890625 -161.328125 C 130.234375 -159.992188 138.171875 -157.125 144.703125 -152.71875 C 151.242188 -148.3125 156.382812 -141.039062 160.125 -130.90625 C 163.863281 -120.226562 165.734375 -105.148438 165.734375 -85.671875 C 165.734375 -60.316406 162.660156 -41.234375 156.515625 -28.421875 C 150.378906 -15.609375 141.90625 -7.132812 131.09375 -3 C 120.289062 1.132812 106.082031 3.203125 88.46875 3.203125 Z M 88.46875 3.203125 " transform="translate(172.949 500.250)"/><path d="M 183.34375 -275.421875 L 183.34375 -122.09375 C 183.34375 -85.800781 181.804688 -59.445312 178.734375 -43.03125 C 175.671875 -26.625 168.46875 -14.816406 157.125 -7.609375 C 145.78125 -0.398438 127.164062 3.203125 101.28125 3.203125 C 75.394531 3.203125 56.78125 -0.398438 45.4375 -7.609375 C 34.09375 -14.816406 26.882812 -26.625 23.8125 -43.03125 C 20.75 -59.445312 19.21875 -85.800781 19.21875 -122.09375 L 19.21875 -275.421875 L 74.0625 -275.421875 L 74.0625 -103.6875 C 74.0625 -84.195312 74.523438 -70.78125 75.453125 -63.4375 C 76.390625 -56.101562 78.660156 -51.234375 82.265625 -48.828125 C 85.867188 -46.429688 92.207031 -45.234375 101.28125 -45.234375 C 110.351562 -45.234375 116.625 -46.429688 120.09375 -48.828125 C 123.5625 -51.234375 125.757812 -56.039062 126.6875 -63.25 C 127.625 -70.457031 128.09375 -83.9375 128.09375 -103.6875 L 128.09375 -275.421875 Z M 183.34375 -275.421875 " transform="translate(350.287 500.250)"/><path d="M 132.5 0 L 105.6875 -96.078125 L 76.0625 -96.078125 L 76.0625 0 L 20.8125 0 L 20.8125 -275.421875 L 113.6875 -275.421875 C 133.4375 -275.421875 148.3125 -272.082031 158.3125 -265.40625 C 168.320312 -258.738281 175.0625 -249.128906 178.53125 -236.578125 C 182.007812 -224.035156 183.75 -207.222656 183.75 -186.140625 C 183.75 -166.128906 181.945312 -149.582031 178.34375 -136.5 C 174.738281 -123.425781 167.460938 -113.554688 156.515625 -106.890625 L 189.75 0 Z M 100.484375 -143.71875 C 109.285156 -143.71875 115.550781 -144.71875 119.28125 -146.71875 C 123.019531 -148.71875 125.488281 -152.453125 126.6875 -157.921875 C 127.894531 -163.390625 128.5 -172.664062 128.5 -185.75 C 128.5 -198.550781 127.894531 -207.617188 126.6875 -212.953125 C 125.488281 -218.296875 123.019531 -221.96875 119.28125 -223.96875 C 115.550781 -225.976562 109.285156 -226.984375 100.484375 -226.984375 L 76.0625 -226.984375 L 76.0625 -143.71875 Z M 100.484375 -143.71875 " transform="translate(552.845 500.250)"/><path d="M 100.484375 -112.890625 L 100.484375 -160.125 L 176.140625 -160.125 L 176.140625 -5.203125 C 166.796875 -2.796875 155.453125 -0.796875 142.109375 0.796875 C 128.765625 2.398438 116.351562 3.203125 104.875 3.203125 C 79.53125 3.203125 60.648438 -0.597656 48.234375 -8.203125 C 35.828125 -15.804688 27.285156 -29.414062 22.609375 -49.03125 C 17.941406 -68.65625 15.609375 -98.210938 15.609375 -137.703125 C 15.609375 -176.929688 18.078125 -206.351562 23.015625 -225.96875 C 27.953125 -245.59375 36.957031 -259.273438 50.03125 -267.015625 C 63.113281 -274.753906 82.734375 -278.625 108.890625 -278.625 C 119.554688 -278.625 131.160156 -277.820312 143.703125 -276.21875 C 156.253906 -274.613281 166.929688 -272.742188 175.734375 -270.609375 L 175.734375 -225.375 C 152.785156 -228.570312 136.109375 -230.171875 125.703125 -230.171875 C 107.554688 -230.171875 95.078125 -228.703125 88.265625 -225.765625 C 81.460938 -222.835938 76.789062 -215.300781 74.25 -203.15625 C 71.71875 -191.007812 70.453125 -169.191406 70.453125 -137.703125 C 70.453125 -108.347656 71.253906 -87.460938 72.859375 -75.046875 C 74.460938 -62.640625 77.597656 -54.300781 82.265625 -50.03125 C 86.929688 -45.769531 94.867188 -43.640625 106.078125 -43.640625 C 108.484375 -43.640625 114.890625 -44.035156 125.296875 -44.828125 L 125.296875 -112.890625 Z M 100.484375 -112.890625 " transform="translate(750.599 500.250)"/><path d="M 20.8125 0 L 20.8125 -275.421875 L 154.515625 -275.421875 L 154.515625 -226.984375 L 76.0625 -226.984375 L 76.0625 -163.328125 L 143.71875 -163.328125 L 143.71875 -114.890625 L 76.0625 -114.890625 L 76.0625 -48.4375 L 154.515625 -48.4375 L 154.515625 0 Z M 20.8125 0 " transform="translate(945.551 500.250)"/><path d="M 20.8125 0 L 20.8125 -275.421875 L 148.515625 -275.421875 L 148.515625 -226.984375 L 76.0625 -226.984375 L 76.0625 -156.921875 L 139.703125 -156.921875 L 139.703125 -108.484375 L 76.0625 -108.484375 L 76.0625 0 Z M 20.8125 0 " transform="translate(172.949 1276.500)"/><path d="M 21.21875 0 L 21.21875 -275.421875 L 76.0625 -275.421875 L 76.0625 0 Z M 21.21875 0 " transform="translate(329.871 1276.500)"/><path d="M 56.046875 0 L 56.046875 -225.375 L 4 -225.375 L 4 -275.421875 L 163.328125 -275.421875 L 163.328125 -225.375 L 111.28125 -225.375 L 111.28125 0 Z M 56.046875 0 " transform="translate(427.147 1276.500)"/><path d="M 138.90625 0 L 74.859375 -150.921875 L 73.25 -150.921875 L 73.25 0 L 20.8125 0 L 20.8125 -275.421875 L 74.0625 -275.421875 L 133.703125 -136.109375 L 135.703125 -136.109375 L 135.703125 -275.421875 L 188.546875 -275.421875 L 188.546875 0 Z M 138.90625 0 " transform="translate(594.477 1276.500)"/><path d="M 20.8125 0 L 20.8125 -275.421875 L 154.515625 -275.421875 L 154.515625 -226.984375 L 76.0625 -226.984375 L 76.0625 -163.328125 L 143.71875 -163.328125 L 143.71875 -114.890625 L 76.0625 -114.890625 L 76.0625 -48.4375 L 154.515625 -48.4375 L 154.515625 0 Z M 20.8125 0 " transform="translate(803.841 1276.500)"/><path d="M 88.46875 3.203125 C 77.257812 3.203125 65.050781 2.597656 51.84375 1.390625 C 38.632812 0.191406 26.957031 -1.472656 16.8125 -3.609375 L 16.8125 -48.4375 C 44.03125 -46.300781 62.84375 -45.234375 73.25 -45.234375 C 82.59375 -45.234375 89.664062 -45.765625 94.46875 -46.828125 C 99.269531 -47.898438 102.875 -49.769531 105.28125 -52.4375 C 107.414062 -54.570312 108.816406 -57.570312 109.484375 -61.4375 C 110.148438 -65.3125 110.484375 -70.851562 110.484375 -78.0625 C 110.484375 -87.9375 109.945312 -94.941406 108.875 -99.078125 C 107.8125 -103.210938 105.613281 -106.28125 102.28125 -108.28125 C 98.945312 -110.28125 93.140625 -112.082031 84.859375 -113.6875 L 47.234375 -120.5 C 33.890625 -122.894531 24.679688 -130.226562 19.609375 -142.5 C 14.546875 -154.78125 12.015625 -172.53125 12.015625 -195.75 C 12.015625 -218.4375 15.28125 -235.785156 21.8125 -247.796875 C 28.351562 -259.804688 37.359375 -267.945312 48.828125 -272.21875 C 60.304688 -276.488281 74.851562 -278.625 92.46875 -278.625 C 104.75 -278.625 116.554688 -277.820312 127.890625 -276.21875 C 139.234375 -274.613281 148.507812 -273.007812 155.71875 -271.40625 L 155.71875 -226.578125 C 141.3125 -228.972656 125.164062 -230.171875 107.28125 -230.171875 C 97.675781 -230.171875 90.269531 -229.769531 85.0625 -228.96875 C 79.863281 -228.175781 76.0625 -226.710938 73.65625 -224.578125 C 70.71875 -222.441406 68.847656 -219.367188 68.046875 -215.359375 C 67.253906 -211.359375 66.859375 -205.488281 66.859375 -197.75 C 66.859375 -189.476562 67.320312 -183.472656 68.25 -179.734375 C 69.1875 -176.003906 70.851562 -173.335938 73.25 -171.734375 C 75.65625 -170.128906 79.796875 -168.796875 85.671875 -167.734375 L 120.890625 -161.328125 C 130.234375 -159.992188 138.171875 -157.125 144.703125 -152.71875 C 151.242188 -148.3125 156.382812 -141.039062 160.125 -130.90625 C 163.863281 -120.226562 165.734375 -105.148438 165.734375 -85.671875 C 165.734375 -60.316406 162.660156 -41.234375 156.515625 -28.421875 C 150.378906 -15.609375 141.90625 -7.132812 131.09375 -3 C 120.289062 1.132812 106.082031 3.203125 88.46875 3.203125 Z M 88.46875 3.203125 " transform="translate(972.372 1276.500)"/><path d="M 88.46875 3.203125 C 77.257812 3.203125 65.050781 2.597656 51.84375 1.390625 C 38.632812 0.191406 26.957031 -1.472656 16.8125 -3.609375 L 16.8125 -48.4375 C 44.03125 -46.300781 62.84375 -45.234375 73.25 -45.234375 C 82.59375 -45.234375 89.664062 -45.765625 94.46875 -46.828125 C 99.269531 -47.898438 102.875 -49.769531 105.28125 -52.4375 C 107.414062 -54.570312 108.816406 -57.570312 109.484375 -61.4375 C 110.148438 -65.3125 110.484375 -70.851562 110.484375 -78.0625 C 110.484375 -87.9375 109.945312 -94.941406 108.875 -99.078125 C 107.8125 -103.210938 105.613281 -106.28125 102.28125 -108.28125 C 98.945312 -110.28125 93.140625 -112.082031 84.859375 -113.6875 L 47.234375 -120.5 C 33.890625 -122.894531 24.679688 -130.226562 19.609375 -142.5 C 14.546875 -154.78125 12.015625 -172.53125 12.015625 -195.75 C 12.015625 -218.4375 15.28125 -235.785156 21.8125 -247.796875 C 28.351562 -259.804688 37.359375 -267.945312 48.828125 -272.21875 C 60.304688 -276.488281 74.851562 -278.625 92.46875 -278.625 C 104.75 -278.625 116.554688 -277.820312 127.890625 -276.21875 C 139.234375 -274.613281 148.507812 -273.007812 155.71875 -271.40625 L 155.71875 -226.578125 C 141.3125 -228.972656 125.164062 -230.171875 107.28125 -230.171875 C 97.675781 -230.171875 90.269531 -229.769531 85.0625 -228.96875 C 79.863281 -228.175781 76.0625 -226.710938 73.65625 -224.578125 C 70.71875 -222.441406 68.847656 -219.367188 68.046875 -215.359375 C 67.253906 -211.359375 66.859375 -205.488281 66.859375 -197.75 C 66.859375 -189.476562 67.320312 -183.472656 68.25 -179.734375 C 69.1875 -176.003906 70.851562 -173.335938 73.25 -171.734375 C 75.65625 -170.128906 79.796875 -168.796875 85.671875 -167.734375 L 120.890625 -161.328125 C 130.234375 -159.992188 138.171875 -157.125 144.703125 -152.71875 C 151.242188 -148.3125 156.382812 -141.039062 160.125 -130.90625 C 163.863281 -120.226562 165.734375 -105.148438 165.734375 -85.671875 C 165.734375 -60.316406 162.660156 -41.234375 156.515625 -28.421875 C 150.378906 -15.609375 141.90625 -7.132812 131.09375 -3 C 120.289062 1.132812 106.082031 3.203125 88.46875 3.203125 Z M 88.46875 3.203125 " transform="translate(1149.710 1276.500)"/></g></symbol></defs></svg>
 <main id="view" class="view" aria-live="polite" tabindex="-1"></main>
 
 <nav class="tabbar" id="tabbar" aria-label="Sections">
@@ -977,8 +985,8 @@ function isNoLoadEx(exId){
 const isBlocked=id=>exNeeds(id).some(t=>S.equipment[t]===false);
 
 /* ---------------- version ---------------- */
-const APP_VERSION='26.2.3';
-const APP_VERSION_SHORT='2.3';
+const APP_VERSION='26.2.4';
+const APP_VERSION_SHORT='2.4';
 /* ---------------- state ---------------- */
 function blank(){
   return {v:6,mode:'auto',profile:{units:'lb',onboarded:false},settings:{rest:90},equipment:blankEquip(),sessions:{},timer:null,levels:{},levelPresets:{},orders:{},plan:null,added:{},prog:{days:{},order:[]},custRungs:{},level:{n:1,xp:0,need:3,since:0},top:{type:'none',text:'',title:'',date:'',photo:''},meta:{lastSeenVersion:''}};
@@ -1830,8 +1838,12 @@ function allDone(sess){
 /* ---------------- top of Today: week rail + customizable slot ---------------- */
 function todayTopHTML(sess){
   const live=sess&&sess.startedAt&&!sess.endedAt;
-  return `<div class="weekbar">${weekRailHTML()}${live?`<div class="weekclock"><span class="tiny muted">In session</span><span class="lane-clock" id="laneClock" data-live="${sess.pausedAt?0:1}">${fmtDur(elapsed(sess))}</span></div>`:''}</div>
-  ${topSlotHTML()}`;
+  return `<div class="topbar today-topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding:calc(var(--safe-t) + 18px) var(--pad) 4px">
+      <div class="brand"><svg class="brand-mark" role="img" aria-label="SURGE Fitness"><use href="#surge-mark"/></svg></div>
+      <div class="tiny muted">${esc(dayName(todayKey()))}</div>
+    </div>
+    <div class="weekbar">${weekRailHTML()}${live?`<div class="weekclock"><span class="tiny muted">In session</span><span class="lane-clock" id="laneClock" data-live="${sess.pausedAt?0:1}">${fmtDur(elapsed(sess))}</span></div>`:''}</div>
+    ${topSlotHTML()}`;
 }
 
 /* ---------------- top slot: what sits above the session ---------------- */
@@ -1982,7 +1994,7 @@ function maybeDesktopGate(){
   const d=document.createElement('div');
   d.id='deskGate'; d.className='deskgate';
   d.innerHTML=`<div class="deskgate-in">
-    <div class="wordmark">SURGE<i>.</i></div>
+    <div class="brand"><svg class="brand-mark brand-mark--lg" role="img" aria-label="SURGE Fitness"><use href="#surge-mark"/></svg></div>
     <h1 class="disp">Intended for use on mobile.</h1>
     <p class="small muted">SURGE is laid out for a phone screen. Open it on your phone for the way it is meant to look and work.</p>
     <button class="btn" data-act="desk-continue">Continue on this computer</button>
@@ -2295,7 +2307,7 @@ function qHTML(){
   const finishLabel=qModeOf(q)==='expert'?'Start setup':'Build my plan';
   return `<div class="fade">
     <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding-top:calc(var(--safe-t) + 18px) var(--pad) 4px">
-      <div class="wordmark">SURGE<i>.</i></div>
+      <div class="brand"><svg class="brand-mark" role="img" aria-label="SURGE Fitness"><use href="#surge-mark"/></svg></div>
       ${q.retake?`<button class="tiny muted" data-act="q-close" style="text-decoration:underline">Cancel</button>`:''}
     </div>
     <div class="sect qwrap" style="padding:8px var(--pad) 24px">
@@ -2437,7 +2449,7 @@ function builderHTML(){
   const canNext=step===0?(N>0):(step<=N?!!(bldCurDay()&&bldCurDay().blocks.length):true);
   const last=step>=total-1;
   return `<div class="fade"><div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding-top:calc(var(--safe-t) + 18px) var(--pad) 4px">
-      <div class="wordmark">SURGE<i>.</i></div>
+      <div class="brand"><svg class="brand-mark" role="img" aria-label="SURGE Fitness"><use href="#surge-mark"/></svg></div>
       <button class="tiny muted" type="button" data-act="bld-cancel" style="text-decoration:underline">${B.editing?'Cancel':'Close'}</button>
     </div>
     <div class="sect qwrap" style="padding:8px var(--pad) 24px">
@@ -2860,7 +2872,7 @@ function viewLibrary(){
   const isStretch=LIB.tab==='stretch', isLearn=LIB.tab==='learn';
   return `<div class="fade">
     <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding-top:calc(var(--safe-t) + 18px)">
-      <div class="wordmark">SURGE<i>.</i></div>
+      <div class="brand"><svg class="brand-mark" role="img" aria-label="SURGE Fitness"><use href="#surge-mark"/></svg></div>
       <div class="tiny muted">${D.exercises.length} lifts · ${(D.stretches||[]).length} stretches</div>
     </div>
     <div class="libbar">
@@ -2939,7 +2951,7 @@ function viewProgress(){
 
   return `<div class="fade">
     <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding:calc(var(--safe-t) + 18px) var(--pad) 4px">
-      <div class="wordmark">SURGE<i>.</i></div><div class="tiny muted">${keys.length?keys.length+' sessions':'no sessions yet'}${S.mode==='expert'?'':' · Level '+levelOf()}</div>
+      <div class="brand"><svg class="brand-mark" role="img" aria-label="SURGE Fitness"><use href="#surge-mark"/></svg></div><div class="tiny muted">${keys.length?keys.length+' sessions':'no sessions yet'}${S.mode==='expert'?'':' · Level '+levelOf()}</div>
     </div>
     <div class="sect" style="padding:8px var(--pad) 4px">
       <div class="kicker">The record</div>
@@ -2985,6 +2997,11 @@ function viewProgress(){
 /* ---------------- you / settings ---------------- */
 /* ---------------- update notes ---------------- */
 const UPDATES=[
+  {v:'26.2.4',title:'New type, logo and theme shades',items:[
+    'New typeface pairing: Saira Condensed for headlines, labels and numbers, with Saira for body text.',
+    'New SURGE FITNESS badge logo in the app, on the home-screen icon and as the favicon.',
+    'Light and dark shades now adapt everywhere — shadows, overlays, logo colours and accent tones follow the active theme.'
+  ]},
   {v:'26.2.3',title:'Custom setup, session history and safer backups',items:[
     'Auto and Expert / Custom setup. Build every training day and movement yourself, or let the questionnaire build the plan.',
     'Search the full library when adding or swapping a movement.',
@@ -3072,7 +3089,7 @@ function viewYou(){
   const chev=`<svg class="disc-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
   return `<div class="fade">
     <div class="topbar" style="position:static;background:none;backdrop-filter:none;border:0;padding:calc(var(--safe-t) + 18px) var(--pad) 4px">
-      <div class="wordmark">SURGE<i>.</i></div>
+      <div class="brand"><svg class="brand-mark" role="img" aria-label="SURGE Fitness"><use href="#surge-mark"/></svg></div>
     </div>
     <div class="sect" style="padding:8px var(--pad) 4px">
       <div class="kicker">Setup</div>

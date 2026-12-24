@@ -1,0 +1,6 @@
+/* Google Fonts, Latin subset — Saira Condensed display + Saira UI. */
+@font-face{font-family:'Saira Condensed';font-style:normal;font-weight:600;font-display:swap;src:url('./saira-condensed-600.woff2') format('woff2');}
+@font-face{font-family:'Saira Condensed';font-style:normal;font-weight:700;font-display:swap;src:url('./saira-condensed-700.woff2') format('woff2');}
+@font-face{font-family:'Saira Condensed';font-style:normal;font-weight:800;font-display:swap;src:url('./saira-condensed-800.woff2') format('woff2');}
+@font-face{font-family:'Saira Condensed';font-style:normal;font-weight:900;font-display:swap;src:url('./saira-condensed-900.woff2') format('woff2');}
+@font-face{font-family:'Saira';font-style:normal;font-weight:400 800;font-display:swap;src:url('./saira-latin-var.woff2') format('woff2');}
