@@ -96,4 +96,23 @@ if '--videos' in sys.argv:
     check(not bad, f"dead video links: {bad}")
     print(f"videos: all {sum(len(e['videos']) for e in D['exercises'])} links resolve")
 
+# 9. arrow cycle lists: every movement has a cycle and every step trains an overlapping muscle group
+cycles = D.get('cycles', {})
+for e in D['exercises']:
+    check(e['id'] in cycles, f"no arrow cycle for {e['id']}")
+for base, cyc in cycles.items():
+    bg = set(EX.get(base, {}).get('groups', []))
+    check(len(cyc) >= 1, f"empty arrow cycle for {base}")
+    for target in cyc:
+        check(target in EX or target in LIBIDS, f"cycle {base} points at unknown {target}")
+        tg = set(EX.get(target, {}).get('groups', []))
+        if target in EX and base in EX:
+            check(bg & tg or ('Mobility' in bg and 'Mobility' in tg), f"arrow cycle {base} -> {target} changes muscle group")
+for k, alts in D['alternates'].items():
+    if k not in EX: continue
+    bg = set(EX[k]['groups'])
+    for a in alts:
+        if a in EX:
+            check(bg & set(EX[a]['groups']) or k.startswith('cat-cow') or k in ('worlds-greatest-stretch','hip-90-90','thoracic-rotation'), f"alternate {k} -> {a} changes muscle group")
+
 print(f"OK")

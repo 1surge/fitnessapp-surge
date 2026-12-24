@@ -1175,6 +1175,12 @@ function ladderListFor(exId){
   const src=ladderFor(exId);
   return [...new Set(src.length?src:[exId])].filter(id=>EX[id]||ST[id]);
 }
+/* The arrows cycle between movements that train the same muscle group; this is separate
+   from the level progression ladder used to pick automatic variants. */
+function cycleListFor(exId){
+  const src=(D.cycles&&D.cycles[exId])||[];
+  return [...new Set(src.length?src:[exId])].filter(id=>EX[id]||ST[id]);
+}
 function levelRungIndex(exId,lv){
   const ladder=ladderListFor(exId);
   if(ladder.length<2) return 0;
@@ -1303,13 +1309,13 @@ function defaultVariantFor(dayId,baseEx,lv){
   const dy=P[dayId];
   if(dy&&dy.custom){
     const cr=S.custRungs&&S.custRungs[dayId+'|'+baseEx];
-    if(cr!=null){ const L=ladderListFor(baseEx), pick=L[clamp(cr|0,0,L.length-1)]; if(pick&&!isBlocked(pick)) return pick; }
+    if(cr!=null){ const L=cycleListFor(baseEx), pick=L[clamp(cr|0,0,L.length-1)]; if(pick&&!isBlocked(pick)) return pick; }
     return baseEx;
   }
   /* An explicit arrow choice always wins */
   const o=S.levels&&S.levels[baseEx];
-  if(o&&o.rung!=null){
-    const L=ladderListFor(baseEx), pick=L[clamp(o.rung|0,0,L.length-1)];
+  if(o&&o.cycle!=null){
+    const L=cycleListFor(baseEx), pick=L[clamp(o.cycle|0,0,L.length-1)];
     if(pick&&!isBlocked(pick)) return pick;
   }
   /* Weight-loss days are machine + cardio days: stay on the programmed exercise at every
@@ -1376,7 +1382,7 @@ function extraBlocksFor(dayId,need,used){
   const cands=[];
   (D.exercises||[]).forEach(e=>{
     const id=e.id; if(used.has(id)||isBlocked(id)) return;
-    if(ladderListFor(id).length<2) return;
+    if(cycleListFor(id).length<2) return;
     const rx=rxFor(id,lv);
     if(isWL){ if(!(e.equip||[]).some(x=>['machine','cable','treadmill'].includes(x))) return; }
     else if(rx.timed) return;
@@ -1433,6 +1439,16 @@ function blocksForDay(dayId){
 function sessionBlocks(sess){
   const dayId=sess?sess.dayId:null;
   let res=blocksForDay(dayId);
+  /* Session-only skipped/removed movements are replaced by a movement chosen for fresh muscles. */
+  const subs=sess&&sess.subs;
+  if(subs&&Object.keys(subs).length){
+    res=res.map(b=>{
+      let rep=subs[b.baseEx], guard=0;
+      while(rep&&subs[rep]&&guard++<6) rep=subs[rep];
+      if(!rep||rep===b.ex) return b;
+      return resolveSubBlock(b, rep) || b;
+    });
+  }
   /* Sessions recorded before planned trimming existed are never trimmed retroactively. */
   const historical=sess&&sess.maxBlocks==null&&(sess.startedAt||sess.endedAt);
   const maxN=(sess&&sess.maxBlocks!=null)?sess.maxBlocks:(historical?0:planMaxBlocks(dayId));
@@ -1443,7 +1459,16 @@ function sessionBlocks(sess){
     res=keep;
   }
   const rem=(sess&&sess.removed)||[];
-  return rem.length?res.filter(b=>!rem.includes(b.baseEx)&&!rem.includes(b.ex)):res;
+  if(rem.length) res=res.filter(b=>!rem.includes(b.baseEx)&&!rem.includes(b.ex));
+  /* Reorganise so back-to-back movements do not compete for the same primary muscles,
+     unless the athlete has manually ordered the day or the session already has an order. */
+  if(sess&&sess.planOrder&&sess.planOrder.length){
+    const rank=id=>{ const i=sess.planOrder.indexOf(id); return i<0?999:i; };
+    res=res.slice().sort((a,b)=>rank(a.baseEx)-rank(b.baseEx));
+  } else if(!(typeof S!=='undefined'&&S&&S.orders&&S.orders[dayId])){
+    res=organizeForFatigue(res);
+  }
+  return res;
 }
 function clearCustom(exId){
   if(S.levels[exId]){ S.levels[exId].custom=null; S.levels[exId].customPreset=''; }
@@ -2060,6 +2085,97 @@ function tempoHTML(exId,key){
   </div>`;
 }
 
+/* Primary-muscle groups for an exercise (canonical names used by the day planner). */
+function exPrimaryGroups(exId){
+  const e=EX[exId]||ST[exId]||{}; const out=new Set();
+  const map=[[/quad/i,'Quads'],[/glute|hip abduct|hip add|inner thigh|hip rotat/i,'Glutes'],[/hamstring/i,'Hamstrings'],[/calf|calves|shin|tibialis/i,'Calves'],[/chest|pec/i,'Chest'],[/lat|mid.?back|back|trap|rhomb/i,'Back'],[/delt|shoulder|rotator/i,'Shoulders'],[/bicep|brach/i,'Biceps'],[/tricep/i,'Triceps'],[/forearm|grip|wrist/i,'Forearms'],[/core|ab|oblique|hip flex/i,'Core'],[/heart|lung|condition/i,'Conditioning'],[/mobility|spine/i,'Mobility']];
+  (e.primary||[]).forEach(p=>{ const lp=String(p).toLowerCase(); for(const [pat,g] of map){ if(pat.test(lp)){ out.add(g); break; } } });
+  if(!out.size&&e.groups) e.groups.forEach(g=>out.add(g));
+  return out;
+}
+function blockPrimaryGroups(b){
+  return new Set(exPrimaryGroups(b&&(b.ex||b)));
+}
+/* Put a fresh (non-overlapping) primary muscle next in line after each movement, keeping
+   the first big lift first. Any movement that would fight the previous one is pushed back
+   until another muscle group has had a turn. */
+function organizeForFatigue(blocks){
+  if(!blocks||blocks.length<2) return (blocks||[]).slice();
+  const out=[blocks[0]], rest=blocks.slice(1);
+  while(rest.length){
+    const prevP=blockPrimaryGroups(out[out.length-1]);
+    let idx=0;
+    for(let i=0;i<rest.length;i++){
+      const p=blockPrimaryGroups(rest[i]);
+      let overlap=false;
+      for(const g of p){ if(prevP.has(g)){ overlap=true; break; } }
+      if(!overlap){ idx=i; break; }
+    }
+    out.push(rest.splice(idx,1)[0]);
+  }
+  return out;
+}
+/* Build a resolved block for a one-session replacement, borrowing the slot's template. */
+function resolveSubBlock(template,repId){
+  if(!EX[repId]&&!ST[repId]) return null;
+  const st=lvState(repId);
+  const rx=rxFor(repId,st.lv);
+  const cfg=st.custom?{...st.custom}:{...stageSettings(st.lv)};
+  const cond=rx.timed;
+  const block={...template,ex:repId,baseEx:repId,note:'',lvl:st.lv,custom:st.custom||null,customPreset:st.customPreset||'',presetName:st.customPreset||(st.custom?'Custom':''),cond,rxCls:rx.cls};
+  if(cond){ block.sets=1; block.reps=rx.reps; block.rest=rx.rest; }
+  else if(st.custom){ block.sets=cfg.sets; block.reps=repsText(cfg); block.rest=cfg.rest||0; }
+  else { block.sets=rx.sets; block.reps=rx.reps; block.rest=rx.rest; }
+  block.effectiveReps=block.reps;
+  return block;
+}
+/* Pick a movement for a skipped/removed slot that will not suffer from the movement before it:
+   matches the day's focus, fills undertrained muscles, respects equipment, and penalises any
+   primary muscle the previous movement already fatigued. */
+function pickFatigueReplacement(dayId,sess,targetBlock,prevBlock){
+  const day=P[dayId]||{}; const blocks=sessionBlocks(Object.assign({},sess,{planOrder:null}));
+  const used=new Set();
+  blocks.forEach(b=>{ if(!targetBlock||b.baseEx!==targetBlock.baseEx){ used.add(b.baseEx); used.add(b.ex); } });
+  if(targetBlock){ used.add(targetBlock.baseEx); used.add(targetBlock.ex); }
+  (sess.removed||[]).forEach(x=>used.add(x));
+  const counts={};
+  blocks.forEach(b=>{ if(targetBlock&&b.baseEx===targetBlock.baseEx) return; const e=EX[b.ex]; ((e&&e.groups)||[]).forEach(g=>{ counts[g]=(counts[g]||0)+1; }); });
+  const isWL=String(dayId).indexOf('WL-')===0;
+  const focus=isWL?null:(PICK_GROUPS[dayId]||null);
+  const lv=levelOf();
+  let best=null,bestScore=-Infinity;
+  Object.keys(EX).forEach(id=>{
+    const e=EX[id]; if(!e||used.has(id)||isBlocked(id)) return;
+    if(cycleListFor(id).length<2) return;
+    const rx=rxFor(id,lv); if(rx.timed&&!isWL) return;
+    const groups=e.groups||[]; const prim=Array.from(exPrimaryGroups(id));
+    if(!prim.length) return;
+    if(focus && !prim.some(g=>focus.includes(g)) && !(prim.length===1&&prim[0]==='Core')) return;
+    let score=0;
+    groups.forEach(g=>{ score+=1/(1+(counts[g]||0)*1.5); });
+    score/=Math.max(1,groups.length);
+    if(rx.cls==='compound'||rx.cls==='heavy') score+=0.1;
+    if(rx.cls==='iso_small') score-=0.02;
+    if(focus){ score+=prim.some(g=>focus.includes(g))?0.55:-0.75; }
+    if(prevBlock){
+      const prevAll=new Set((EX[prevBlock.ex]&&EX[prevBlock.ex].groups)||[]);
+      const prevPrim=blockPrimaryGroups(prevBlock);
+      let hit=0; prim.forEach(g=>{ if(prevAll.has(g)) hit++; });
+      let back=0; groups.forEach(g=>{ if(prevPrim.has(g)) back++; });
+      score-=hit*1.35+back*0.35;
+    }
+    if(score>bestScore){ bestScore=score; best=id; }
+  });
+  return best;
+}
+/* Recompute the session order after a skip/remove so fresh muscles lead again. */
+function reorganizeSession(sess){
+  if(!sess) return;
+  const old=sess.planOrder; sess.planOrder=null;
+  const bs=sessionBlocks(sess);
+  sess.planOrder=organizeForFatigue(bs).map(b=>b.baseEx);
+  if(!sess.planOrder.length) sess.planOrder=old||null;
+}
 /* pick a sensible extra movement for a day: matches the day's focus, fills the least-covered
    muscles, respects switched-off equipment, and always has a ladder so the arrows work */
 const PICK_GROUPS={
@@ -2081,7 +2197,7 @@ function autoPickMovement(dayId){
   const lv=levelOf(), main={focus:[],core:[]};
   Object.keys(D.ladders||{}).forEach(id=>{
     const e=EX[id]; if(!e||used.has(id)||isBlocked(id)) return;
-    if(ladderListFor(id).length<2) return;            /* must support the arrows like every other movement */
+    if(cycleListFor(id).length<2) return;            /* must support the arrows like every other movement */
     const rx=rxFor(id,lv);
     const mainGroup=(e.groups||[])[0]||'';            /* first group is the movement's main muscle */
     if(isWL){ if(!(e.equip||[]).some(x=>['machine','cable','treadmill'].includes(x))) return; }
@@ -2622,7 +2738,7 @@ function readyHTML(k){
   }
   const d=P[dayId];
   const sess=S.sessions[k];
-  const blocks=sessionBlocks(sess?{dayId,maxBlocks:sess.maxBlocks,removed:sess.removed||[]}:{dayId,removed:[]});
+  const blocks=sessionBlocks(sess||{dayId,removed:[]});
   const removedN=(sess&&sess.removed&&sess.removed.length)||0;
   return `<div class="fade">
     ${todayTopHTML(null)}
@@ -2654,7 +2770,7 @@ function readyHTML(k){
       ${REORDER?`<div class="note" style="margin:-4px 0 8px">Use the arrows to move a movement up or down. The order is kept for this day.</div>`:''}
       ${blocks.map((b,i)=>{
         const e=EX[b.ex]||ST[b.ex];
-        const ladder=ladderListFor(b.baseEx), curIx=Math.max(0,ladder.indexOf(b.ex)), len=ladder.length;
+        const ladder=cycleListFor(b.baseEx), curIx=Math.max(0,ladder.indexOf(b.ex)), len=ladder.length;
         return `
         <div class="swipe-row m-wrap" data-swipe-row>
           <button class="swipe-del" data-act="remove-movement" data-ex="${b.baseEx}" aria-label="Remove ${esc(e?e.name:'movement')} from today">Delete</button>
@@ -3825,21 +3941,34 @@ document.addEventListener('click',ev=>{
     case 'remove-movement': {
       const dayId=(S.sessions[k]&&S.sessions[k].dayId)||dayForDate(k)||'A';
       const ex=el.dataset.ex;
+      const existing=S.sessions[k]||null;
+      const before=sessionBlocks(existing||{dayId,removed:[]});
+      const bi=before.findIndex(b=>b.ex===ex||b.baseEx===ex);
+      const target=bi>=0?before[bi]:null;
+      let prev=null; for(let j=bi-1;j>=0;j--){ prev=before[j]; break; }
+      const rep=target?pickFatigueReplacement(dayId,existing||{dayId},target,prev):null;
       const added=(S.added&&S.added[dayId])||[];
       const ai=added.findIndex(a=>a.ex===ex);
       if(ai>=0){
-        added.splice(ai,1); if(!added.length) delete S.added[dayId];
-        save(); render(); toast('Removed for today.'); break;
+        if(rep){ const rx=rxFor(rep,levelOf()); added[ai]={ex:rep,sets:rx.sets,reps:rx.reps,rest:rx.rest,note:''}; }
+        else { added.splice(ai,1); if(!added.length) delete S.added[dayId]; }
+        if(existing) reorganizeSession(existing);
+        save(); render();
+        toast(rep?'Replaced with '+((EX[rep]||ST[rep]||{}).name||'a fresh movement')+'.':'Removed for today.');
+        break;
       }
       const s=getSession(k,true,dayId); if(!s) break;
       s.removed=s.removed||[];
       if(ex&&!s.removed.includes(ex)) s.removed.push(ex);
-      save(); render(); toast('Removed for today.');
+      if(rep){ s.subs=s.subs||{}; s.subs[ex]=rep; if(s.entries&&s.entries[ex]) delete s.entries[ex]; s.focusEx=rep; }
+      reorganizeSession(s);
+      save(); render();
+      toast(rep?'Replaced with '+((EX[rep]||ST[rep]||{}).name||'a fresh movement')+'.':'Removed for today.');
       break;
     }
     case 'restore-removed': {
       const s=S.sessions[k]; if(!s) break;
-      s.removed=[]; save(); render();
+      s.removed=[]; s.subs={}; delete s.planOrder; save(); render();
       break;
     }
     case 'delete-movement': {
@@ -3949,10 +4078,10 @@ document.addEventListener('click',ev=>{
     case 'ex-rung': {
       const base=el.dataset.base, dir=+el.dataset.d;
       const dayId=dayForDate(k)||(sess&&sess.dayId); if(!dayId) break;
-      const ladder=ladderListFor(base); if(ladder.length<2) break;
+      const ladder=cycleListFor(base); if(ladder.length<2) break;
       const lv=levelOf();
       const curB=resolvedBlockFor(dayId,base);
-      let cur=ladder.indexOf(curB?curB.ex:variantFor(base,lv)); if(cur<0) cur=0;
+      let cur=ladder.indexOf(curB?curB.ex:base); if(cur<0) cur=0;
       const next=clamp(cur+dir,0,ladder.length-1);
       if(next===cur){ toast(dir<0?'That is the easiest option here.':'That is the hardest option here.'); break; }
       const dday=P[dayId];
@@ -3963,9 +4092,7 @@ document.addEventListener('click',ev=>{
         save(); render(); buzz(8);
         break;
       }
-      const defEx=defaultVariantFor(dayId,base,lv);
-      S.levels[base]=Object.assign({},S.levels[base]||{},{rung:next});
-      if(ladder[next]===defEx || next===levelRungIndex(base,lv)) delete S.levels[base].rung;
+      S.levels[base]=Object.assign({},S.levels[base]||{},{cycle:next});
       save(); render(); buzz(8);
       break;
     }
@@ -3973,7 +4100,7 @@ document.addEventListener('click',ev=>{
     case 'order-move': {
       const base=el.dataset.base, dir=+el.dataset.d;
       const dayId=dayForDate(k)||(sess&&sess.dayId); if(!dayId) break;
-      const curBlocks=sessionBlocks(sess?{dayId:sess.dayId,maxBlocks:sess.maxBlocks,removed:sess.removed||[]}:{dayId,removed:[]});
+      const curBlocks=sessionBlocks(sess||{dayId,removed:[]});
       const ids=curBlocks.map(b=>b.baseEx);
       let ord=(S.orders&&S.orders[dayId]&&S.orders[dayId].slice())||ids.slice();
       ids.forEach(id=>{ if(!ord.includes(id)) ord.push(id); });
@@ -3981,6 +4108,7 @@ document.addEventListener('click',ev=>{
       if(i<0||j<0||j>=ord.length) break;
       [ord[i],ord[j]]=[ord[j],ord[i]];
       S.orders=Object.assign({},S.orders||{}); S.orders[dayId]=ord;
+      if(sess&&sess.planOrder) delete sess.planOrder;
       save(); render(); buzz(8);
       break;
     }
@@ -4067,10 +4195,26 @@ document.addEventListener('click',ev=>{
     }
     case 'skip-ex': {
       if(!sess) break;
-      const ent=entryFor(sess,el.dataset.ex);
-      ent.skipped=true; delete sess._draft[el.dataset.ex];
-      if(sess.focusEx===el.dataset.ex) delete sess.focusEx;
-      save(); render(); buzz(10); toast('Skipped. Still in the week.');
+      const exId=el.dataset.ex;
+      const bs=sessionBlocks(sess); const bi=bs.findIndex(b=>b.ex===exId);
+      const target=bi>=0?bs[bi]:(currentBlock(sess)||null);
+      let prev=null;
+      for(let j=bi-1;j>=0;j--){ const pe=entryFor(sess,bs[j].ex); if(pe&&!pe.skipped){ prev=bs[j]; break; } }
+      const rep=target?pickFatigueReplacement(sess.dayId,sess,target,prev):null;
+      if(target&&rep){
+        sess.subs=sess.subs||{}; sess.subs[target.baseEx]=rep;
+        if(sess.entries&&sess.entries[exId]) delete sess.entries[exId];
+        delete sess._draft[exId];
+        if(sess.focusEx===exId||sess.focusEx===target.baseEx) sess.focusEx=rep;
+        reorganizeSession(sess);
+        save(); render(); buzz(10);
+        toast('Replaced with '+((EX[rep]||ST[rep]||{}).name||'a fresh movement')+'.');
+      } else {
+        const ent=entryFor(sess,exId);
+        ent.skipped=true; delete sess._draft[exId];
+        if(sess.focusEx===exId) delete sess.focusEx;
+        save(); render(); buzz(10); toast('Skipped. Still in the week.');
+      }
       break;
     }
     case 'do-swap': {
